@@ -83,7 +83,7 @@ export interface ViewActions {
   openTerminal(): void;
   openTarget(): void;
   openUrl(url: string): void;
-  decide(d: "allow" | "deny"): void;
+  decide(d: "allow" | "deny" | "always"): void;
   answer(answers: Record<string, string | string[]>): void;
   answerInTerminal(): void;
   toggleSound(): void;

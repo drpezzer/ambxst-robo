@@ -71,8 +71,9 @@ Item {
         // Port: a helper's name is its task, usually long: it starts right of
         // the mini instead of running over it.
         // Port: a conversation's title is long too.
-        anchors.leftMargin: C.Robo.rev >= 0 && p.task && (p.task.helperOf || p.conv) ? 7 + 24 + 10 : 6
-        anchors.rightMargin: 6
+        // .lbl padding 0 8px 0 34px (upstream 2fb18a5): every label clears the mini.
+        anchors.leftMargin: C.Robo.rev >= 0 && p.task && (p.task.helperOf || p.conv) ? 7 + 24 + 10 : 34
+        anchors.rightMargin: 8
         anchors.verticalCenter: parent.verticalCenter
         horizontalAlignment: Text.AlignHCenter
         // .lbl: white-space nowrap, text-overflow ellipsis.

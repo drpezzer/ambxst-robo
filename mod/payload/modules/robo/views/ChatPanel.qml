@@ -164,7 +164,7 @@ Item {
     readonly property string chipLabel: rev >= 0 ? chat.chipLabel() : ""
     // Port: a file dropped into an ongoing chat: its chip waits by the field.
     readonly property bool chipInChat: rev >= 0 && chat.chipInChat()
-    readonly property var modelBtn: rev >= 0 ? chat.modelButton() : ({ accent: "#000", name: "", open: false, disabled: false })
+    readonly property var modelBtn: rev >= 0 ? chat.modelButton() : ({ accent: "#000", name: "", open: false, disabled: false, danger: false })
     readonly property bool picking: rev >= 0 && chat.pickerOpen && chat.pickerView === where
     readonly property bool sending: rev >= 0 && chat.sending
     // Port (his ask): the working directory's chip (chat.ts workDirChip) and a
@@ -868,7 +868,9 @@ Item {
                     delegate: Rectangle {
                         id: mchip
                         required property var modelData
-                        readonly property color accent: root.rev >= 0 ? root.chat.pickerAccent : "white"
+                        // Port (his ask): YOLO is red, picked or not.
+                        readonly property color accent: modelData.danger ? C.RoboTheme.red
+                            : root.rev >= 0 ? root.chat.pickerAccent : "white"
                         width: mchipText.implicitWidth + 16
                         height: 21
                         radius: height / 2
@@ -882,7 +884,7 @@ Item {
                             text: mchip.modelData.label
                             size: 10.5
                             cssWeight: mchip.modelData.on ? 600 : 500
-                            color: mchip.modelData.on ? C.RoboTheme.ink2 : "#c8cdd4"
+                            color: mchip.modelData.on ? C.RoboTheme.ink2 : mchip.modelData.danger ? C.RoboTheme.red : "#c8cdd4"
                         }
                         MouseArea { id: mchipMa; anchors.fill: parent; hoverEnabled: true; onClicked: root.chat.modeClicked(mchip.modelData.id) }
                     }
@@ -972,7 +974,7 @@ Item {
                     spacing: 5
                     Rectangle {
                         width: 6; height: 6; radius: 3
-                        color: root.modelBtn.accent
+                        color: root.modelBtn.danger ? C.RoboTheme.red : root.modelBtn.accent
                         anchors.verticalCenter: parent.verticalCenter
                     }
                     C.CText {
@@ -980,7 +982,7 @@ Item {
                         text: root.modelBtn.name
                         size: 10.5
                         cssWeight: 500
-                        color: "#7b8089"
+                        color: root.modelBtn.danger ? C.RoboTheme.redText : "#7b8089"
                         width: Math.min(implicitWidth, modelRow.width - 20 - 16 - 6 - 9 - 10)
                         anchors.verticalCenter: parent.verticalCenter
                     }

@@ -66,7 +66,7 @@ export interface ChatHooks {
 
 export interface PickerChip { id: string; name: string; accent: string; on: boolean }
 export interface PickerRow { id: string; label: string; on: boolean }
-export interface PickerModeRow extends PickerRow { hint: string }
+export interface PickerModeRow extends PickerRow { hint: string; danger: boolean }
 
 /**
  * Port (his ask): the chat's working directory as ambxst-robo reports it
@@ -414,6 +414,8 @@ class Chat {
       name: name || t(STRINGS.noModel),
       open: this.pickerOpen,
       disabled: this.sending,
+      // Port (his ask): YOLO keeps the button red while it is on.
+      danger: p.id === CLAUDE_CODE_ID && !!CHAT_MODES.find((m) => m.id === chatMode())?.danger,
     };
   }
 
@@ -467,7 +469,7 @@ class Chat {
     const mode = chatMode();
     this.pickerModesTitle = claude ? t(MODES_TITLE) : "";
     this.pickerModes = claude
-      ? CHAT_MODES.map((m) => ({ id: m.id, label: t(m.label), hint: t(m.hint), on: m.id === mode }))
+      ? CHAT_MODES.map((m) => ({ id: m.id, label: t(m.label), hint: t(m.hint), on: m.id === mode, danger: !!m.danger }))
       : [];
     const on = this.pickerModes.find((m) => m.on);
     this.pickerModeHint = on ? `${on.label}: ${on.hint}` : "";

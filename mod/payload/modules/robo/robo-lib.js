@@ -17654,6 +17654,14 @@ var RoboLib = (() => {
       id: "auto",
       label: N_("Auto"),
       hint: N_("Claude Code's auto mode: a safety check approves routine actions and blocks risky ones")
+    },
+    // Port (his ask): one above Auto, red. ambxst-robo runs the chat with
+    // --dangerously-skip-permissions.
+    {
+      id: "yolo",
+      label: N_("YOLO"),
+      hint: N_("Skips every permission check: nothing is asked, anything runs"),
+      danger: true
     }
   ];
   var CHAT_PILL_ID = "agent_robo-chat";
@@ -18099,6 +18107,7 @@ var RoboLib = (() => {
     }
     // ── Model button (drawModelButton) ──
     modelButton() {
+      var _a3;
       const p = providerDef(State.settings.chatProvider);
       const model = activeModel(State.settings);
       const name = p.id === CLAUDE_CODE_ID && model ? `${modelLabel(model)} · ${t(CHAT_MODES.find((m) => m.id === chatMode()).label)}` : model;
@@ -18106,7 +18115,9 @@ var RoboLib = (() => {
         accent: p.accent,
         name: name || t(STRINGS2.noModel),
         open: this.pickerOpen,
-        disabled: this.sending
+        disabled: this.sending,
+        // Port (his ask): YOLO keeps the button red while it is on.
+        danger: p.id === CLAUDE_CODE_ID && !!((_a3 = CHAT_MODES.find((m) => m.id === chatMode())) == null ? void 0 : _a3.danger)
       };
     }
     modelButtonClicked(where = "prompt") {
@@ -18154,7 +18165,7 @@ var RoboLib = (() => {
       const claude = providerDef(State.settings.chatProvider).id === CLAUDE_CODE_ID && this.pickerStatus === null;
       const mode = chatMode();
       this.pickerModesTitle = claude ? t(MODES_TITLE) : "";
-      this.pickerModes = claude ? CHAT_MODES.map((m) => ({ id: m.id, label: t(m.label), hint: t(m.hint), on: m.id === mode })) : [];
+      this.pickerModes = claude ? CHAT_MODES.map((m) => ({ id: m.id, label: t(m.label), hint: t(m.hint), on: m.id === mode, danger: !!m.danger })) : [];
       const on2 = this.pickerModes.find((m) => m.on);
       this.pickerModeHint = on2 ? `${on2.label}: ${on2.hint}` : "";
     }
@@ -24347,6 +24358,10 @@ ${t("Middle-click to copy the path")}` : "");
     approvalCard: () => approvalCard,
     questionCard: () => questionCard
   });
+  function isChatRequest() {
+    const p = State.pendingApproval;
+    return !!p && (p.pillId === CHAT_PILL_ID || p.requestId.startsWith("chat-"));
+  }
   var OTHER_PLACEHOLDER = N_("Other…");
   var CLICK_GUARD_MS = 600;
   var now3 = () => typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -24357,7 +24372,7 @@ ${t("Middle-click to copy the path")}` : "");
     }
     /** sync(): call on every State change while the card exists. */
     sync() {
-      var _a3, _b, _c, _d;
+      var _a3, _b, _c, _d, _e;
       const req = (_b = (_a3 = State.pendingApproval) == null ? void 0 : _a3.requestId) != null ? _b : null;
       if (req !== this.shownFor) {
         this.shownFor = req;
@@ -24365,7 +24380,12 @@ ${t("Middle-click to copy the path")}` : "");
       }
       return {
         who: t("needs permission"),
-        code: ((_c = State.pendingApproval) == null ? void 0 : _c.command) || ((_d = State.pendingApproval) == null ? void 0 : _d.tool) || "…"
+        code: ((_c = State.pendingApproval) == null ? void 0 : _c.command) || ((_d = State.pendingApproval) == null ? void 0 : _d.tool) || "…",
+        // Port (his ask): a chat's own card (ambxst-robo's "chat-" requests)
+        // offers Always: that conversation stops asking for it, the others
+        // still ask. A terminal session's card stays Deny / Allow.
+        always: isChatRequest() && !((_e = State.pendingApproval) == null ? void 0 : _e.questions),
+        alwaysLabel: t("Always")
       };
     }
     /** guarded(d): a click on Deny / Allow, ignored in the first 600 ms. */
@@ -24421,7 +24441,9 @@ ${t("Middle-click to copy the path")}` : "");
         otherPlaceholder: t(OTHER_PLACEHOLDER),
         // Port: the chat's own question has no terminal to go to; leaving it
         // unanswered tells Claude Code no answer came.
-        terminalLabel: State.pendingApproval.pillId === CHAT_PILL_ID ? t(SKIP_QUESTION) : t("Answer in terminal")
+        // (Its card sits on its conversation's mini since multitasking: known by
+        // ambxst-robo's "chat-" request id, not by the shared Chat pill.)
+        terminalLabel: isChatRequest() ? t(SKIP_QUESTION) : t("Answer in terminal")
       };
     }
     /** An option button was clicked: answers a single-select question, toggles a multi-select one. */

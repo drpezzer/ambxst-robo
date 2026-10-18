@@ -115,6 +115,11 @@ struct Conversation {
     /// Port (his ask): where Claude Code compacted the conversation, as how
     /// many plain turns came before each: the island marks the spot.
     compactions: Vec<usize>,
+    /// Port (his ask): Claude Code permission rules ("Bash(npm test:*)",
+    /// "Edit"…) the user answered "Always" for in THIS conversation. Every
+    /// later turn of it gets them as --allowedTools; other conversations
+    /// still ask. Gone with a reset (a new chat) and a daemon restart.
+    always: Vec<String>,
 }
 
 /// Port: a Claude Code session from ~/.claude/projects reopened in the chat.
@@ -405,6 +410,7 @@ impl Chat {
             },
             pending: None,
             compactions: compactions.into_iter().filter(|&n| n <= seen).collect(),
+            always: Vec::new(),
         };
     }
 
@@ -427,6 +433,22 @@ impl Chat {
 
     /// Port: Claude Code compacted the conversation just now (its turn's
     /// question is not in `plain` yet: the marker goes after it, as shown live).
+    /// Port: the rules "Always" allowed in this conversation (see `always`).
+    pub fn always_rules(&self) -> Vec<String> {
+        self.inner.lock().unwrap().always.clone()
+    }
+
+    /// Port: "Always" was answered: `rules` run without asking for the rest
+    /// of this conversation.
+    pub fn add_always_rules(&self, rules: &[String]) {
+        let mut c = self.inner.lock().unwrap();
+        for r in rules {
+            if !c.always.contains(r) {
+                c.always.push(r.clone());
+            }
+        }
+    }
+
     pub fn note_compaction(&self) {
         let mut c = self.inner.lock().unwrap();
         let at = c.plain.len() + usize::from(c.pending.is_some());

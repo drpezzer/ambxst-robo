@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.3 — Always, YOLO and fixes
+
+- **Always on chat permission cards**: next to Deny / Allow (key A). It
+  allows that request for the rest of that one conversation, as Claude
+  Code's own "don't ask again" does (the command, and its folder when it is
+  outside the working ones); every other chat still asks.
+- **YOLO permission level**, one above Auto and shown in red: the chat runs
+  Claude Code with `--dangerously-skip-permissions`, so nothing is checked or
+  asked. Questions from Claude still come up as a card.
+- The OpenCode plugin loads in OpenCode 2 (a default export with an `id` and
+  `setup`, from upstream Coucou), without sending its events twice.
+- Pill labels no longer run under the little mascot.
+- A chat's question card offers **Skip** again instead of "Answer in
+  terminal".
+
 ## 1.1.2 — clean greeting hands
 
 - The greeting's hands no longer show a pale square around them (the shading

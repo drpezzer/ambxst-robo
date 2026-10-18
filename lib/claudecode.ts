@@ -58,13 +58,13 @@ export function migrateModel(): boolean {
 
 // ── What the chat's Claude Code runs may do (claude_code.rs ChatMode) ─────────
 
-export type ChatModeId = "ask" | "readonly" | "edit" | "auto";
+export type ChatModeId = "ask" | "readonly" | "edit" | "auto" | "yolo";
 export const DEFAULT_CHAT_MODE: ChatModeId = "ask";
 
 /** settings.json key (Settings.claude_code_chat_mode in ambxst-robo). */
 const MODE_KEY = "claudeCodeChatMode";
 
-export const CHAT_MODES: { id: ChatModeId; label: string; hint: string }[] = [
+export const CHAT_MODES: { id: ChatModeId; label: string; hint: string; danger?: boolean }[] = [
   {
     id: "ask",
     label: N_("Ask"),
@@ -84,6 +84,14 @@ export const CHAT_MODES: { id: ChatModeId; label: string; hint: string }[] = [
     id: "auto",
     label: N_("Auto"),
     hint: N_("Claude Code's auto mode: a safety check approves routine actions and blocks risky ones"),
+  },
+  // Port (his ask): one above Auto, red. ambxst-robo runs the chat with
+  // --dangerously-skip-permissions.
+  {
+    id: "yolo",
+    label: N_("YOLO"),
+    hint: N_("Skips every permission check: nothing is asked, anything runs"),
+    danger: true,
   },
 ];
 

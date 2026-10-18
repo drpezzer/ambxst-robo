@@ -97,8 +97,11 @@ pub enum ChatMode {
     Edit,
     /// Claude Code's own auto mode: its safety classifier approves routine
     /// actions and blocks risky ones; questions still come up as the card.
-    /// Never bypassPermissions.
     Auto,
+    /// Port (his ask): YOLO, one above Auto, shown red:
+    /// `--dangerously-skip-permissions`, nothing is checked or asked.
+    /// AskUserQuestion still comes up as the card. Only when picked.
+    Yolo,
 }
 
 impl ChatMode {
@@ -108,6 +111,7 @@ impl ChatMode {
             "ask" => Self::Ask,
             "edit" => Self::Edit,
             "auto" => Self::Auto,
+            "yolo" => Self::Yolo,
             _ => Self::ReadOnly,
         }
     }
@@ -120,6 +124,7 @@ impl ChatMode {
             Self::Ask => "default",
             Self::Edit => "acceptEdits",
             Self::Auto => "auto",
+            Self::Yolo => "bypassPermissions",
         }
     }
 
@@ -130,6 +135,32 @@ impl ChatMode {
     /// Requests that need a human reach the island (`--permission-prompt-tool stdio`).
     fn prompts(self) -> bool {
         self != Self::ReadOnly
+    }
+
+    /// YOLO's own flag, on top of its bypassPermissions mode.
+    fn skips_permissions(self) -> bool {
+        self == Self::Yolo
+    }
+}
+
+/// The mode's permission flags, then this conversation's "Always" rules
+/// (Chat::always_rules) as allow rules: the CLI runs them without asking.
+fn push_permission_args(args: &mut Vec<String>, mode: ChatMode, always: &[String]) {
+    if mode.skips_permissions() {
+        args.push("--dangerously-skip-permissions".into());
+    }
+    if mode.prompts() {
+        args.push("--permission-prompt-tool".into());
+        args.push("stdio".into());
+    }
+    if mode != ChatMode::ReadOnly {
+        for rule in always {
+            match rule.strip_prefix(DIR_RULE) {
+                Some(_) => args.push("--add-dir".into()),
+                None => args.push("--allowedTools".into()),
+            }
+            args.push(rule.strip_prefix(DIR_RULE).unwrap_or(rule).to_string());
+        }
     }
 }
 
@@ -252,6 +283,7 @@ fn not_installed() -> String {
 fn system_prompt(mode: ChatMode) -> String {
     let tools = match mode {
         ChatMode::ReadOnly => "You can read a file the user dropped on the island with the Read tool; you cannot run commands, edit files or browse the web.",
+        ChatMode::Yolo => "You can use your tools (read, search, run commands, edit files, fetch web pages): the user turned permission checks off, so nothing waits for their approval; be careful with anything destructive. When the user should choose between options, ask with the AskUserQuestion tool: the island shows the choices as a card.",
         _ => "You can use your tools (read, search, run commands, edit files, fetch web pages). Anything that needs the user's approval appears as a permission card on the island and waits for their click; if they deny it, accept that and carry on without it. When the user should choose between options, ask with the AskUserQuestion tool: the island shows the choices as a card.",
     };
     format!("{} {tools}", chat::system_prompt(false))
@@ -290,7 +322,7 @@ fn prompt_text(first: bool, context: Option<&ChatContext>, transcript: &[Value],
     out
 }
 
-fn command_args(model: &str, mode: ChatMode, resume: Option<&str>, extra_dir: Option<&Path>) -> Vec<String> {
+fn command_args(model: &str, mode: ChatMode, always: &[String], resume: Option<&str>, extra_dir: Option<&Path>) -> Vec<String> {
     let mut args: Vec<String> = [
         "-p",
         "--input-format",
@@ -316,10 +348,7 @@ fn command_args(model: &str, mode: ChatMode, resume: Option<&str>, extra_dir: Op
     .map(|s| s.to_string())
     .collect();
     args.push(model_arg(model).to_string());
-    if mode.prompts() {
-        args.push("--permission-prompt-tool".into());
-        args.push("stdio".into());
-    }
+    push_permission_args(&mut args, mode, always);
     args.push("--system-prompt".into());
     args.push(system_prompt(mode));
     // The mode can change between turns of one conversation: its system
@@ -351,7 +380,7 @@ fn session_note(mode: ChatMode) -> &'static str {
 /// (hooks off, so Coucou never sees it twice; no MCP; the chat mode's tools
 /// and permission mode, cards through stdio) but without --safe-mode or the
 /// mascot prompt: it stays that project's session.
-fn session_args(model: &str, mode: ChatMode, session: &str, extra_dir: Option<&Path>) -> Vec<String> {
+fn session_args(model: &str, mode: ChatMode, always: &[String], session: &str, extra_dir: Option<&Path>) -> Vec<String> {
     let mut args: Vec<String> = [
         "-p",
         "--input-format",
@@ -376,10 +405,7 @@ fn session_args(model: &str, mode: ChatMode, session: &str, extra_dir: Option<&P
     .map(|s| s.to_string())
     .collect();
     args.push(model_arg(model).to_string());
-    if mode.prompts() {
-        args.push("--permission-prompt-tool".into());
-        args.push("stdio".into());
-    }
+    push_permission_args(&mut args, mode, always);
     args.push("--append-system-prompt".into());
     args.push(session_note(mode).into());
     if let Some(dir) = extra_dir {
@@ -611,6 +637,77 @@ fn permission_response(tool: &str, input: &Value, decision: Option<&str>) -> Val
     }
 }
 
+/// Port (his ask): what an "Always" click allows, as Claude Code's own "Yes,
+/// don't ask again" does: its suggestions for the request
+/// (`permission_suggestions`) — addRules as --allowedTools strings (a Bash
+/// command, a prefix, a web domain…) and addDirectories as `dir:<path>`
+/// (--add-dir: a command rule alone does not reach outside the working
+/// folders). Its setMode suggestion is left out (that would change the
+/// whole chat's mode). Without suggestions, a Bash call allows that exact
+/// command, any other tool the tool.
+fn always_rules(tool: &str, input: &Value, request: &Value) -> Vec<String> {
+    let mut rules: Vec<String> = Vec::new();
+    let mut dirs: Vec<String> = Vec::new();
+    for s in request.get("permission_suggestions").and_then(Value::as_array).into_iter().flatten() {
+        if s["type"] == "addDirectories" {
+            for d in s["directories"].as_array().into_iter().flatten().filter_map(Value::as_str) {
+                let d = format!("{DIR_RULE}{d}");
+                if d.len() > DIR_RULE.len() && !dirs.contains(&d) {
+                    dirs.push(d);
+                }
+            }
+            continue;
+        }
+        if s["type"] != "addRules" || s.get("behavior").is_some_and(|b| b != "allow") {
+            continue;
+        }
+        for r in s["rules"].as_array().into_iter().flatten() {
+            let Some(name) = r["toolName"].as_str().filter(|n| !n.is_empty()) else { continue };
+            let rule = match r["ruleContent"].as_str().filter(|c| !c.is_empty()) {
+                Some(content) => format!("{name}({content})"),
+                None => name.to_string(),
+            };
+            if !rules.contains(&rule) {
+                rules.push(rule);
+            }
+        }
+    }
+    if rules.is_empty() {
+        match (tool, input.get("command").and_then(Value::as_str)) {
+            ("Bash", Some(cmd)) if !cmd.trim().is_empty() => rules.push(format!("Bash({})", cmd.trim())),
+            ("Bash", _) => {}
+            _ => rules.push(tool.to_string()),
+        }
+    }
+    rules.extend(dirs);
+    rules
+}
+
+/// An "Always" entry that is a folder (--add-dir), not a rule.
+const DIR_RULE: &str = "dir:";
+
+/// `updatedPermissions` for a control response: `rules` allowed for the rest
+/// of the running CLI's session.
+fn session_rules(rules: &[String]) -> Value {
+    let dirs: Vec<&str> = rules.iter().filter_map(|r| r.strip_prefix(DIR_RULE)).collect();
+    let parsed: Vec<Value> = rules
+        .iter()
+        .filter(|r| !r.starts_with(DIR_RULE))
+        .map(|r| match r.split_once('(') {
+            Some((name, rest)) if rest.ends_with(')') => json!({ "toolName": name, "ruleContent": &rest[..rest.len() - 1] }),
+            _ => json!({ "toolName": r }),
+        })
+        .collect();
+    let mut out = Vec::new();
+    if !parsed.is_empty() {
+        out.push(json!({ "type": "addRules", "rules": parsed, "behavior": "allow", "destination": "session" }));
+    }
+    if !dirs.is_empty() {
+        out.push(json!({ "type": "addDirectories", "directories": dirs, "destination": "session" }));
+    }
+    Value::Array(out)
+}
+
 /// True when `answers` answers exactly the questions Claude Code asked: one entry
 /// per question, keyed by its text. A single-select answer is one of its option
 /// labels or the user's own typed answer (Claude Code's "Other"); a multi-select
@@ -726,9 +823,10 @@ pub async fn send(
         Some(ChatContext::File { .. }) => Some(crate::files::inbox_dir()),
         _ => None,
     };
+    let always = chat.always_rules();
     let args = match &external {
-        Some(ext) => session_args(model, mode, &ext.session, inbox.as_deref()),
-        None => command_args(model, mode, resume.as_deref(), inbox.as_deref()),
+        Some(ext) => session_args(model, mode, &always, &ext.session, inbox.as_deref()),
+        None => command_args(model, mode, &always, resume.as_deref(), inbox.as_deref()),
     };
 
     // Port: which conversation this is (chat.rs Chats): its text, hooks and
@@ -759,6 +857,10 @@ pub async fn send(
             card["coucou_conv"] = json!(conv);
             let app = app.clone();
             async move { crate::pipe::ask_island_chat(&app, card).await }
+        },
+        |rules| {
+            crate::log::line(format!("chat {conv}: always allowed {}", rules.join(", ")));
+            chat.add_always_rules(&rules);
         },
     )
     .await?;
@@ -1091,6 +1193,7 @@ async fn run<A, F>(
     mut on_injected: impl FnMut(String),
     mut on_hook: impl FnMut(Value),
     mut ask: A,
+    mut on_always: impl FnMut(Vec<String>),
 ) -> Result<Ran, String>
 where
     A: FnMut(Value) -> F,
@@ -1227,7 +1330,18 @@ where
                                 "cwd": dir.display().to_string(),
                             });
                             let decision = ask(card).await;
-                            control_response(&id, permission_response(&tool, &input, decision.as_deref()))
+                            let mut response = permission_response(&tool, &input, decision.as_deref());
+                            // Port (his ask): "Always" = this conversation stops
+                            // asking for it: the running CLI gets the rules for
+                            // its session, later turns get them as --allowedTools.
+                            if decision.as_deref() == Some("always") && tool != "AskUserQuestion" {
+                                let rules = always_rules(&tool, &input, request);
+                                if !rules.is_empty() {
+                                    response["updatedPermissions"] = session_rules(&rules);
+                                    on_always(rules);
+                                }
+                            }
+                            control_response(&id, response)
                         } else {
                             control_error(&id, "not supported by Robo")
                         };
@@ -1476,7 +1590,7 @@ mod tests {
 
     #[test]
     fn the_command_is_fenced_in() {
-        let args = command_args("claude-haiku-4-5-20251001", ChatMode::ReadOnly, Some("abc"), Some(Path::new("/inbox")));
+        let args = command_args("claude-haiku-4-5-20251001", ChatMode::ReadOnly, &[], Some("abc"), Some(Path::new("/inbox")));
         let joined = args.join(" ");
         for needle in [
             "-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages --replay-user-messages",
@@ -1495,10 +1609,10 @@ mod tests {
         assert!(!joined.contains("Bash") && !joined.contains("WebFetch") && !joined.contains("Edit"));
         assert!(!joined.contains("--permission-prompt-tool"));
         // Only listed ids reach the command line; old aliases become their id.
-        assert!(command_args("--dangerously-skip-permissions", ChatMode::Ask, None, None).contains(&DEFAULT_MODEL.to_string()));
-        assert!(command_args("opus", ChatMode::Ask, None, None).contains(&"claude-opus-5-5".to_string()));
-        assert!(command_args("claude-fable-5-1", ChatMode::Ask, None, None).contains(&"claude-fable-5-1".to_string()));
-        assert!(!command_args("claude-opus-5-5", ChatMode::Ask, None, None).iter().any(|a| a == "--resume" || a == "--add-dir"));
+        assert!(command_args("--dangerously-skip-permissions", ChatMode::Ask, &[], None, None).contains(&DEFAULT_MODEL.to_string()));
+        assert!(command_args("opus", ChatMode::Ask, &[], None, None).contains(&"claude-opus-5-5".to_string()));
+        assert!(command_args("claude-fable-5-1", ChatMode::Ask, &[], None, None).contains(&"claude-fable-5-1".to_string()));
+        assert!(!command_args("claude-opus-5-5", ChatMode::Ask, &[], None, None).iter().any(|a| a == "--resume" || a == "--add-dir"));
         assert_eq!(
             models().iter().map(|m| m.label.as_str()).collect::<Vec<_>>(),
             ["Claude Fable 5.1", "Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 4.5"]
@@ -1510,7 +1624,7 @@ mod tests {
 
     #[test]
     fn each_mode_maps_to_its_flags_and_never_bypasses() {
-        let flags = |mode| command_args("claude-sonnet-5-5", mode, None, None).join(" ");
+        let flags = |mode| command_args("claude-sonnet-5-5", mode, &[], None, None).join(" ");
         let ask = flags(ChatMode::Ask);
         assert!(ask.contains("--permission-mode default") && ask.contains("--permission-prompt-tool stdio"), "{ask}");
         assert!(ask.contains(&format!("--tools {FULL_TOOLS}")) && FULL_TOOLS.contains("AskUserQuestion"));
@@ -1524,6 +1638,17 @@ mod tests {
         assert_eq!(ChatMode::from_setting("ask"), ChatMode::Ask);
         assert_eq!(ChatMode::from_setting("edit"), ChatMode::Edit);
         assert_eq!(ChatMode::from_setting("auto"), ChatMode::Auto);
+        assert_eq!(ChatMode::from_setting("yolo"), ChatMode::Yolo);
+        let yolo = command_args("claude-sonnet-5-5", ChatMode::Yolo, &[], None, None).join(" ");
+        assert!(yolo.contains("--permission-mode bypassPermissions") && yolo.contains("--dangerously-skip-permissions"), "{yolo}");
+        assert!(yolo.contains("--permission-prompt-tool stdio"), "questions still reach the card: {yolo}");
+        // "Always" rules ride along as allow rules, never in read-only.
+        let rules = vec!["Bash(npm test:*)".to_string(), "Edit".to_string()];
+        let ask = command_args("claude-sonnet-5-5", ChatMode::Ask, &rules, None, None);
+        assert!(ask.windows(2).any(|w| w[0] == "--allowedTools" && w[1] == "Bash(npm test:*)"));
+        assert!(ask.windows(2).any(|w| w[0] == "--allowedTools" && w[1] == "Edit"));
+        assert!(!command_args("claude-sonnet-5-5", ChatMode::ReadOnly, &rules, None, None).iter().any(|a| a == "--allowedTools"));
+        assert!(session_args("claude-sonnet-5-5", ChatMode::Edit, &rules, "s1", None).iter().any(|a| a == "Bash(npm test:*)"));
         assert_eq!(ChatMode::from_setting("readonly"), ChatMode::ReadOnly);
         // Anything unknown is the safest mode.
         assert_eq!(ChatMode::from_setting("bypassPermissions"), ChatMode::ReadOnly);
@@ -1535,6 +1660,35 @@ mod tests {
         let bash = json!({"command": "true"});
         assert_eq!(permission_response("Bash", &bash, Some("allow")), json!({"behavior": "allow", "updatedInput": bash}));
         assert_eq!(permission_response("Bash", &bash, Some("always"))["behavior"], "allow");
+        // Always: Claude Code's own suggestion when it has one, else the exact command / the tool.
+        let req = json!({"permission_suggestions": [
+            {"type": "setMode", "mode": "acceptEdits", "destination": "session"},
+            {"type": "addRules", "rules": [{"toolName": "Bash", "ruleContent": "npm test:*"}], "behavior": "allow", "destination": "localSettings"}
+        ]});
+        assert_eq!(always_rules("Bash", &bash, &req), vec!["Bash(npm test:*)".to_string()]);
+        // As the CLI asks for a write outside the working folders: the rule and the folder.
+        let outside = json!({"permission_suggestions": [
+            {"type": "addRules", "rules": [{"toolName": "Bash", "ruleContent": "touch /tmp/x"}], "behavior": "allow", "destination": "localSettings"},
+            {"type": "addDirectories", "directories": ["/tmp"], "destination": "session"},
+            {"type": "setMode", "mode": "acceptEdits", "destination": "session"}
+        ]});
+        let both = always_rules("Bash", &json!({"command": "touch /tmp/x"}), &outside);
+        assert_eq!(both, vec!["Bash(touch /tmp/x)".to_string(), "dir:/tmp".to_string()]);
+        assert_eq!(
+            session_rules(&both),
+            json!([{"type": "addRules", "behavior": "allow", "destination": "session", "rules": [{"toolName": "Bash", "ruleContent": "touch /tmp/x"}]},
+                   {"type": "addDirectories", "directories": ["/tmp"], "destination": "session"}])
+        );
+        let args = command_args("claude-sonnet-5-5", ChatMode::Ask, &both, None, None);
+        assert!(args.windows(2).any(|w| w[0] == "--add-dir" && w[1] == "/tmp"));
+        assert!(args.windows(2).any(|w| w[0] == "--allowedTools" && w[1] == "Bash(touch /tmp/x)"));
+        assert_eq!(always_rules("Bash", &bash, &json!({})), vec![format!("Bash({})", bash["command"].as_str().unwrap())]);
+        assert_eq!(always_rules("Edit", &json!({"file_path": "/x"}), &json!({})), vec!["Edit".to_string()]);
+        assert_eq!(
+            session_rules(&["Bash(npm test:*)".into(), "Edit".into()]),
+            json!([{"type": "addRules", "behavior": "allow", "destination": "session",
+                    "rules": [{"toolName": "Bash", "ruleContent": "npm test:*"}, {"toolName": "Edit"}]}])
+        );
         assert_eq!(permission_response("Bash", &bash, Some("deny")), json!({"behavior": "deny", "message": DENIED}));
         assert_eq!(permission_response("Bash", &bash, None), json!({"behavior": "deny", "message": UNANSWERED}));
         assert_eq!(permission_response("Bash", &bash, Some("maybe"))["behavior"], "deny");
@@ -1695,7 +1849,7 @@ mod tests {
             .block_on(run(&script, &dir, &[], "ping", "ping", none(), |v| seen.push(v), |_| {}, |_| {}, |card| {
                 cards.push(card);
                 async { Some("allow".to_string()) }
-            }))
+            }, |_| {}))
             .unwrap();
         assert_eq!(text, "pong!");
         assert_eq!(session.as_deref(), Some("5e1d-aa"));
@@ -1706,12 +1860,12 @@ mod tests {
         assert_eq!(cards[0]["session_id"], "5e1d-aa");
         // Nobody answers: the CLI is told no, and says so.
         let err = rt
-            .block_on(run(&script, &dir, &[], "ping", "ping", none(), |_| {}, |_| {}, |_| {}, |_| async { None }))
+            .block_on(run(&script, &dir, &[], "ping", "ping", none(), |_| {}, |_| {}, |_| {}, |_| async { None }, |_| {}))
             .unwrap_err();
         assert!(err.contains("bad answer") || err.contains("stopped"), "{err}");
         // No result line: stderr becomes the error.
         std::fs::write(&script, "#!/bin/sh\necho 'Error: something broke' >&2\nexit 1\n").unwrap();
-        let err = rt.block_on(run(&script, &dir, &[], "x", "x", none(), |_| {}, |_| {}, |_| {}, |_| async { None })).unwrap_err();
+        let err = rt.block_on(run(&script, &dir, &[], "x", "x", none(), |_| {}, |_| {}, |_| {}, |_| async { None }, |_| {})).unwrap_err();
         assert_eq!(err, "Claude Code: Error: something broke");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1759,7 +1913,7 @@ mod tests {
         let mut deltas = Vec::new();
         let mut taken = Vec::new();
         let ran = rt
-            .block_on(run(script, dir, &[], "ping", "ping", rx, |v| deltas.push(v), |m| taken.push(m), |_| {}, |_| async { None }))
+            .block_on(run(script, dir, &[], "ping", "ping", rx, |v| deltas.push(v), |m| taken.push(m), |_| {}, |_| async { None }, |_| {}))
             .unwrap();
         (ran, deltas, taken)
     }
@@ -1858,7 +2012,7 @@ mod tests {
             });
             let mut taken = Vec::new();
             let ran = rt
-                .block_on(run(&bin, &dir, &args, prompt, prompt, rx, |_| {}, |m| taken.push(m), |_| {}, |_| async { None }))
+                .block_on(run(&bin, &dir, &args, prompt, prompt, rx, |_| {}, |m| taken.push(m), |_| {}, |_| async { None }, |_| {}))
                 .unwrap();
             eprintln!("segments={:?}\nanswer={:?}\nunacked={:?}", ran.segments, ran.answer, ran.unacked);
             assert_eq!(taken.len(), 1, "{prompt}");

@@ -566,6 +566,16 @@ Singleton {
         function view(name: string): void { if (root.island) root.island.setView(name); }
         function emote(name: string): void { if (root.island) root.island.emote(name); }
         function decide(d: string): void { if (root.island) root.island.actions.decide(d); }
+        // Port: drive the chat without a keyboard or mouse (remote tests on a
+        // headless output): new | send <text> | picker [prompt|home] | mode <id>.
+        function debugChat(cmd: string, arg: string): string {
+            const cv = Robo.lib.ChatView;
+            if (cmd === "new") return String(cv.newConversation());
+            if (cmd === "send") return String(cv.chat().submit(arg));
+            if (cmd === "picker") { cv.chat().modelButtonClicked(arg || "prompt"); return "ok"; }
+            if (cmd === "mode") { cv.chat().modeClicked(arg); return "ok"; }
+            return "unknown: " + cmd;
+        }
         function answer(json: string): void { if (root.island) root.island.actions.answer(JSON.parse(json)); }
         function settingsWindow(section: string): void { roboSettings.open(section); }
         // Port: the island's pills (id, name, state, conversation), for diagnosis.

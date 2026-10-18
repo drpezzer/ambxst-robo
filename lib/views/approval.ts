@@ -7,6 +7,12 @@ import { lastTextStep } from "@coucou/core/diff";
 import { N_, t } from "@coucou/i18n/i18n";
 import { CHAT_PILL_ID, SKIP_QUESTION } from "../claudecode";
 
+/** Port: a chat's own request (ambxst-robo's "chat-" ids), not a terminal session's. */
+function isChatRequest(): boolean {
+  const p = State.pendingApproval;
+  return !!p && (p.pillId === CHAT_PILL_ID || p.requestId.startsWith("chat-"));
+}
+
 /** Port: the question card's own-answer field (like Claude Code's "Other"). */
 export const OTHER_PLACEHOLDER = N_("Other…");
 
@@ -21,7 +27,7 @@ export class ApprovalCard {
   private shownAt = 0;
 
   /** sync(): call on every State change while the card exists. */
-  sync(): { who: string; code: string } {
+  sync(): { who: string; code: string; always: boolean; alwaysLabel: string } {
     const req = State.pendingApproval?.requestId ?? null;
     if (req !== this.shownFor) {
       this.shownFor = req;
@@ -30,11 +36,16 @@ export class ApprovalCard {
     return {
       who: t("needs permission"),
       code: State.pendingApproval?.command || State.pendingApproval?.tool || "…",
+      // Port (his ask): a chat's own card (ambxst-robo's "chat-" requests)
+      // offers Always: that conversation stops asking for it, the others
+      // still ask. A terminal session's card stays Deny / Allow.
+      always: isChatRequest() && !State.pendingApproval?.questions,
+      alwaysLabel: t("Always"),
     };
   }
 
   /** guarded(d): a click on Deny / Allow, ignored in the first 600 ms. */
-  decide(d: "allow" | "deny", decide: (d: "allow" | "deny") => void): void {
+  decide(d: "allow" | "deny" | "always", decide: (d: "allow" | "deny" | "always") => void): void {
     this.sync();
     if (now() - this.shownAt < CLICK_GUARD_MS) return;
     decide(d);
@@ -94,7 +105,9 @@ export class QuestionCard {
       otherPlaceholder: t(OTHER_PLACEHOLDER),
       // Port: the chat's own question has no terminal to go to; leaving it
       // unanswered tells Claude Code no answer came.
-      terminalLabel: State.pendingApproval!.pillId === CHAT_PILL_ID ? t(SKIP_QUESTION) : t("Answer in terminal"),
+      // (Its card sits on its conversation's mini since multitasking: known by
+      // ambxst-robo's "chat-" request id, not by the shared Chat pill.)
+      terminalLabel: isChatRequest() ? t(SKIP_QUESTION) : t("Answer in terminal"),
     };
   }
 

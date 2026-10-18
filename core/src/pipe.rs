@@ -547,9 +547,12 @@ pub fn decline(app: &AppHandle, request_id: &str) {
 }
 
 /// Called by the island's Allow / Deny buttons. Only ever a bare word: turning
-/// it into Claude Code's JSON is ambxst-robo-hook's job.
+/// it into Claude Code's JSON is ambxst-robo-hook's job. Port (his ask): a
+/// chat's own card keeps "always" (claude_code.rs allows it for the rest of
+/// that conversation); a terminal session's gets a plain allow.
 pub fn answer(app: &AppHandle, request_id: &str, decision: &str) {
     let word = match decision {
+        "always" if request_id.starts_with(CHAT_PREFIX) => "always",
         "allow" | "always" => "allow",
         _ => "deny",
     };

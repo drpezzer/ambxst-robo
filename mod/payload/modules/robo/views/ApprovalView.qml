@@ -15,6 +15,8 @@ Item {
     property var task: null
     property string who: ""
     property string code: ""
+    property bool always: false
+    property string alwaysLabel: ""
     // Arabic: upstream's `html[data-dir=rtl] .stack { direction: rtl }` — the
     // stack's box keeps its physical padding, its contents read right to left.
     readonly property bool rtl: C.Robo.rev >= 0 && C.Robo.lib.I18n.isRtl()
@@ -28,6 +30,8 @@ Item {
         task = C.Robo.state.focusTask;
         who = m.who;
         code = m.code;
+        always = m.always;
+        alwaysLabel = m.alwaysLabel;
     }
     onRevChanged: sync()
     onViewOnChanged: sync()
@@ -46,6 +50,7 @@ Item {
         if (!st || st.mode !== "expanded" || st.view !== "approval" || !st.pendingApproval) return false;
         if (ev.key === "y") { decide("allow"); return true; }
         if (ev.key === "n") { decide("deny"); return true; }
+        if (ev.key === "a" && root.always) { decide("always"); return true; }
         return false;
     }
     Component.onCompleted: { C.Robo.registerView("approval", root); sync(); }
@@ -115,6 +120,9 @@ Item {
                 // C.Robo.rev: relabel on a live language switch (upstream tl()).
                 Btn { label: C.Robo.rev >= 0 ? root.lib.I18n.t("Deny") : ""; kind: "secondary"; kbd: "N"; onClicked: root.decide("deny") }
                 Btn { label: C.Robo.rev >= 0 ? root.lib.I18n.t("Allow") : ""; kind: "primary"; kbd: "Y"; onClicked: root.decide("allow") }
+                // Port (his ask): chat cards only: allow it for the rest of
+                // this conversation (other chats still ask).
+                Btn { visible: root.always; label: root.alwaysLabel; kind: "secondary"; kbd: "A"; onClicked: root.decide("always") }
             }
         }
 
