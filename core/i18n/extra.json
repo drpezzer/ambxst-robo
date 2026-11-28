@@ -4229,6 +4229,105 @@
    "pt-BR": "Agora não",
    "ru": "Не сейчас",
    "id": "Jangan sekarang"
+  },
+  "Hermes isn't installed: the hermes command was not found. Install it with: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash": {
+   "zh-Hans": "未安装 Hermes：找不到 hermes 命令。安装方法：curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+   "hi": "Hermes इंस्टॉल नहीं है: hermes कमांड नहीं मिला। इसे इस तरह इंस्टॉल करें: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+   "es": "Hermes no está instalado: no se encontró el comando hermes. Instálalo con: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+   "ar": "Hermes غير مثبَّت: لم يُعثر على الأمر hermes. ثبّته بالأمر: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+   "fr": "Hermes n'est pas installé : la commande hermes est introuvable. Installe-le avec : curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+   "bn": "Hermes ইনস্টল করা নেই: hermes কমান্ড পাওয়া যায়নি। এভাবে ইনস্টল করুন: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+   "pt-BR": "O Hermes não está instalado: o comando hermes não foi encontrado. Instale com: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+   "ru": "Hermes не установлен: команда hermes не найдена. Установите его так: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+   "id": "Hermes belum terpasang: perintah hermes tidak ditemukan. Pasang dengan: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash"
+  },
+  "Hermes isn't set up yet: run hermes setup in a terminal. ({error})": {
+   "zh-Hans": "Hermes 尚未设置：请在终端运行 hermes setup。（{error}）",
+   "hi": "Hermes अभी सेट अप नहीं है: टर्मिनल में hermes setup चलाएँ। ({error})",
+   "es": "Hermes aún no está configurado: ejecuta hermes setup en una terminal. ({error})",
+   "ar": "لم يُعدّ Hermes بعد: شغّل hermes setup في الطرفية. ({error})",
+   "fr": "Hermes n'est pas encore configuré : lance hermes setup dans un terminal. ({error})",
+   "bn": "Hermes এখনও সেট আপ করা হয়নি: টার্মিনালে hermes setup চালান। ({error})",
+   "pt-BR": "O Hermes ainda não está configurado: execute hermes setup em um terminal. ({error})",
+   "ru": "Hermes ещё не настроен: выполните hermes setup в терминале. ({error})",
+   "id": "Hermes belum diatur: jalankan hermes setup di terminal. ({error})"
+  },
+  "Hermes started no session.": {
+   "zh-Hans": "Hermes 没有启动会话。",
+   "hi": "Hermes ने कोई सत्र शुरू नहीं किया।",
+   "es": "Hermes no inició ninguna sesión.",
+   "ar": "لم يبدأ Hermes أي جلسة.",
+   "fr": "Hermes n'a démarré aucune session.",
+   "bn": "Hermes কোনো সেশন শুরু করেনি।",
+   "pt-BR": "O Hermes não iniciou nenhuma sessão.",
+   "ru": "Hermes не начал сеанс.",
+   "id": "Hermes tidak memulai sesi."
+  },
+  "Hermes stopped without answering.": {
+   "zh-Hans": "Hermes 未作答就停止了。",
+   "hi": "Hermes बिना जवाब दिए रुक गया।",
+   "es": "Hermes se detuvo sin responder.",
+   "ar": "توقف Hermes دون أن يجيب.",
+   "fr": "Hermes s'est arrêté sans répondre.",
+   "bn": "Hermes উত্তর না দিয়েই থেমে গেছে।",
+   "pt-BR": "O Hermes parou sem responder.",
+   "ru": "Hermes остановился, не ответив.",
+   "id": "Hermes berhenti tanpa menjawab."
+  },
+  "Hermes took too long to answer.": {
+   "zh-Hans": "Hermes 回复时间过长。",
+   "hi": "Hermes को जवाब देने में बहुत देर लगी।",
+   "es": "Hermes tardó demasiado en responder.",
+   "ar": "استغرق Hermes وقتًا طويلًا ليجيب.",
+   "fr": "Hermes a mis trop de temps à répondre.",
+   "bn": "Hermes উত্তর দিতে অনেক বেশি সময় নিয়েছে।",
+   "pt-BR": "O Hermes demorou demais para responder.",
+   "ru": "Hermes слишком долго отвечал.",
+   "id": "Hermes terlalu lama untuk menjawab."
+  },
+  "Hermes took too long to start.": {
+   "zh-Hans": "Hermes 启动时间过长。",
+   "hi": "Hermes को शुरू होने में बहुत देर लगी।",
+   "es": "Hermes tardó demasiado en iniciarse.",
+   "ar": "استغرق Hermes وقتًا طويلًا ليبدأ.",
+   "fr": "Hermes a mis trop de temps à démarrer.",
+   "bn": "Hermes চালু হতে অনেক বেশি সময় নিয়েছে।",
+   "pt-BR": "O Hermes demorou demais para iniciar.",
+   "ru": "Hermes слишком долго запускался.",
+   "id": "Hermes terlalu lama untuk mulai."
+  },
+  "Hermes's own model": {
+   "zh-Hans": "Hermes 自己的模型",
+   "hi": "Hermes का अपना मॉडल",
+   "es": "El modelo propio de Hermes",
+   "ar": "نموذج Hermes الخاص",
+   "fr": "Le modèle de Hermes",
+   "bn": "Hermes-এর নিজের মডেল",
+   "pt-BR": "O modelo do próprio Hermes",
+   "ru": "Собственная модель Hermes",
+   "id": "Model milik Hermes"
+  },
+  "Start a new Hermes session to pick the plugin up.": {
+   "zh-Hans": "开启新的 Hermes 会话以加载该插件。",
+   "hi": "प्लगइन लोड करने के लिए Hermes का नया सत्र शुरू करें।",
+   "es": "Abre una nueva sesión de Hermes para cargar el plugin.",
+   "ar": "ابدأ جلسة Hermes جديدة لتحميل الملحق.",
+   "fr": "Lance une nouvelle session Hermes pour charger le plugin.",
+   "bn": "প্লাগইন লোড করতে Hermes-এর নতুন সেশন শুরু করুন।",
+   "pt-BR": "Inicie uma nova sessão do Hermes para carregar o plugin.",
+   "ru": "Начните новый сеанс Hermes, чтобы плагин загрузился.",
+   "id": "Mulai sesi Hermes baru agar plugin dimuat."
+  },
+  "Uses your Hermes setup": {
+   "zh-Hans": "使用你的 Hermes 设置",
+   "hi": "आपके Hermes सेटअप का उपयोग करता है",
+   "es": "Usa tu configuración de Hermes",
+   "ar": "يستخدم إعداد Hermes الخاص بك",
+   "fr": "Utilise ta configuration Hermes",
+   "bn": "আপনার Hermes সেটআপ ব্যবহার করে",
+   "pt-BR": "Usa a sua configuração do Hermes",
+   "ru": "Использует ваши настройки Hermes",
+   "id": "Memakai pengaturan Hermes Anda"
   }
  }
 }

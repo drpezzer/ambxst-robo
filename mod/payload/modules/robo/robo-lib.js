@@ -244,6 +244,7 @@ var RoboLib = (() => {
     Finished: () => finished_exports,
     GitHub: () => github_exports,
     Greeting: () => greeting_exports,
+    Hermes: () => hermes_exports,
     I18n: () => i18n_exports,
     ICONS: () => ICONS,
     IntCards: () => integrations_exports,
@@ -9724,6 +9725,105 @@ var RoboLib = (() => {
         "pt-BR": "Agora não",
         ru: "Не сейчас",
         id: "Jangan sekarang"
+      },
+      "Hermes isn't installed: the hermes command was not found. Install it with: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash": {
+        "zh-Hans": "未安装 Hermes：找不到 hermes 命令。安装方法：curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+        hi: "Hermes इंस्टॉल नहीं है: hermes कमांड नहीं मिला। इसे इस तरह इंस्टॉल करें: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+        es: "Hermes no está instalado: no se encontró el comando hermes. Instálalo con: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+        ar: "Hermes غير مثبَّت: لم يُعثر على الأمر hermes. ثبّته بالأمر: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+        fr: "Hermes n'est pas installé : la commande hermes est introuvable. Installe-le avec : curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+        bn: "Hermes ইনস্টল করা নেই: hermes কমান্ড পাওয়া যায়নি। এভাবে ইনস্টল করুন: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+        "pt-BR": "O Hermes não está instalado: o comando hermes não foi encontrado. Instale com: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+        ru: "Hermes не установлен: команда hermes не найдена. Установите его так: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash",
+        id: "Hermes belum terpasang: perintah hermes tidak ditemukan. Pasang dengan: curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash"
+      },
+      "Hermes isn't set up yet: run hermes setup in a terminal. ({error})": {
+        "zh-Hans": "Hermes 尚未设置：请在终端运行 hermes setup。（{error}）",
+        hi: "Hermes अभी सेट अप नहीं है: टर्मिनल में hermes setup चलाएँ। ({error})",
+        es: "Hermes aún no está configurado: ejecuta hermes setup en una terminal. ({error})",
+        ar: "لم يُعدّ Hermes بعد: شغّل hermes setup في الطرفية. ({error})",
+        fr: "Hermes n'est pas encore configuré : lance hermes setup dans un terminal. ({error})",
+        bn: "Hermes এখনও সেট আপ করা হয়নি: টার্মিনালে hermes setup চালান। ({error})",
+        "pt-BR": "O Hermes ainda não está configurado: execute hermes setup em um terminal. ({error})",
+        ru: "Hermes ещё не настроен: выполните hermes setup в терминале. ({error})",
+        id: "Hermes belum diatur: jalankan hermes setup di terminal. ({error})"
+      },
+      "Hermes started no session.": {
+        "zh-Hans": "Hermes 没有启动会话。",
+        hi: "Hermes ने कोई सत्र शुरू नहीं किया।",
+        es: "Hermes no inició ninguna sesión.",
+        ar: "لم يبدأ Hermes أي جلسة.",
+        fr: "Hermes n'a démarré aucune session.",
+        bn: "Hermes কোনো সেশন শুরু করেনি।",
+        "pt-BR": "O Hermes não iniciou nenhuma sessão.",
+        ru: "Hermes не начал сеанс.",
+        id: "Hermes tidak memulai sesi."
+      },
+      "Hermes stopped without answering.": {
+        "zh-Hans": "Hermes 未作答就停止了。",
+        hi: "Hermes बिना जवाब दिए रुक गया।",
+        es: "Hermes se detuvo sin responder.",
+        ar: "توقف Hermes دون أن يجيب.",
+        fr: "Hermes s'est arrêté sans répondre.",
+        bn: "Hermes উত্তর না দিয়েই থেমে গেছে।",
+        "pt-BR": "O Hermes parou sem responder.",
+        ru: "Hermes остановился, не ответив.",
+        id: "Hermes berhenti tanpa menjawab."
+      },
+      "Hermes took too long to answer.": {
+        "zh-Hans": "Hermes 回复时间过长。",
+        hi: "Hermes को जवाब देने में बहुत देर लगी।",
+        es: "Hermes tardó demasiado en responder.",
+        ar: "استغرق Hermes وقتًا طويلًا ليجيب.",
+        fr: "Hermes a mis trop de temps à répondre.",
+        bn: "Hermes উত্তর দিতে অনেক বেশি সময় নিয়েছে।",
+        "pt-BR": "O Hermes demorou demais para responder.",
+        ru: "Hermes слишком долго отвечал.",
+        id: "Hermes terlalu lama untuk menjawab."
+      },
+      "Hermes took too long to start.": {
+        "zh-Hans": "Hermes 启动时间过长。",
+        hi: "Hermes को शुरू होने में बहुत देर लगी।",
+        es: "Hermes tardó demasiado en iniciarse.",
+        ar: "استغرق Hermes وقتًا طويلًا ليبدأ.",
+        fr: "Hermes a mis trop de temps à démarrer.",
+        bn: "Hermes চালু হতে অনেক বেশি সময় নিয়েছে।",
+        "pt-BR": "O Hermes demorou demais para iniciar.",
+        ru: "Hermes слишком долго запускался.",
+        id: "Hermes terlalu lama untuk mulai."
+      },
+      "Hermes's own model": {
+        "zh-Hans": "Hermes 自己的模型",
+        hi: "Hermes का अपना मॉडल",
+        es: "El modelo propio de Hermes",
+        ar: "نموذج Hermes الخاص",
+        fr: "Le modèle de Hermes",
+        bn: "Hermes-এর নিজের মডেল",
+        "pt-BR": "O modelo do próprio Hermes",
+        ru: "Собственная модель Hermes",
+        id: "Model milik Hermes"
+      },
+      "Start a new Hermes session to pick the plugin up.": {
+        "zh-Hans": "开启新的 Hermes 会话以加载该插件。",
+        hi: "प्लगइन लोड करने के लिए Hermes का नया सत्र शुरू करें।",
+        es: "Abre una nueva sesión de Hermes para cargar el plugin.",
+        ar: "ابدأ جلسة Hermes جديدة لتحميل الملحق.",
+        fr: "Lance une nouvelle session Hermes pour charger le plugin.",
+        bn: "প্লাগইন লোড করতে Hermes-এর নতুন সেশন শুরু করুন।",
+        "pt-BR": "Inicie uma nova sessão do Hermes para carregar o plugin.",
+        ru: "Начните новый сеанс Hermes, чтобы плагин загрузился.",
+        id: "Mulai sesi Hermes baru agar plugin dimuat."
+      },
+      "Uses your Hermes setup": {
+        "zh-Hans": "使用你的 Hermes 设置",
+        hi: "आपके Hermes सेटअप का उपयोग करता है",
+        es: "Usa tu configuración de Hermes",
+        ar: "يستخدم إعداد Hermes الخاص بك",
+        fr: "Utilise ta configuration Hermes",
+        bn: "আপনার Hermes সেটআপ ব্যবহার করে",
+        "pt-BR": "Usa a sua configuração do Hermes",
+        ru: "Использует ваши настройки Hermes",
+        id: "Memakai pengaturan Hermes Anda"
       }
     }
   };
@@ -9767,9 +9867,9 @@ var RoboLib = (() => {
   function systemLanguages() {
     var _a3;
     if (typeof navigator === "undefined") return [];
-    const list2 = ((_a3 = navigator.languages) == null ? void 0 : _a3.length) ? [...navigator.languages] : [];
-    if (navigator.language && !list2.includes(navigator.language)) list2.push(navigator.language);
-    return list2;
+    const list3 = ((_a3 = navigator.languages) == null ? void 0 : _a3.length) ? [...navigator.languages] : [];
+    if (navigator.language && !list3.includes(navigator.language)) list3.push(navigator.language);
+    return list3;
   }
   function language() {
     return current;
@@ -10609,10 +10709,10 @@ var RoboLib = (() => {
     appendSessionDiff(pillId, diff) {
       var _a3;
       const id = this.nextDiffId++;
-      const list2 = (_a3 = this.sessionDiffs.get(pillId)) != null ? _a3 : [];
-      list2.push(__spreadProps(__spreadValues({}, diff), { id }));
-      while (list2.length > MAX_DIFFS_PER_PILL) list2.shift();
-      this.sessionDiffs.set(pillId, list2);
+      const list3 = (_a3 = this.sessionDiffs.get(pillId)) != null ? _a3 : [];
+      list3.push(__spreadProps(__spreadValues({}, diff), { id }));
+      while (list3.length > MAX_DIFFS_PER_PILL) list3.shift();
+      this.sessionDiffs.set(pillId, list3);
       const prev = this.sessionDiffTimers.get(pillId);
       if (prev != null) window.clearTimeout(prev);
       this.sessionDiffTimers.set(
@@ -11030,7 +11130,7 @@ var RoboLib = (() => {
     hermes: { name: "Hermes", color: "#C084FC" },
     "claude-desktop": { name: "Claude Desktop", color: "#D97757" }
   };
-  var APPROVAL_AGENTS = /* @__PURE__ */ new Set(["codex", "copilot", "muse"]);
+  var APPROVAL_AGENTS = /* @__PURE__ */ new Set(["codex", "copilot", "muse", "hermes"]);
   function validateAgent(raw) {
     if (!raw || raw.length > 24 || raw === "claude") return null;
     if (!/^[a-z0-9-]+$/.test(raw)) return null;
@@ -17525,8 +17625,8 @@ var RoboLib = (() => {
   function init() {
     return __async(this, null, function* () {
       try {
-        const list2 = yield invoke("remote_list", {});
-        for (let i = 0; i < list2.length; i++) apply(list2[i]);
+        const list3 = yield invoke("remote_list", {});
+        for (let i = 0; i < list3.length; i++) apply(list3[i]);
       } catch (e) {
       }
       yield onEvent("remote-changed", (s) => {
@@ -17698,6 +17798,42 @@ var RoboLib = (() => {
       State.notify();
     }))();
     return checked;
+  }
+
+  // lib/hermes.ts
+  var hermes_exports = {};
+  __export(hermes_exports, {
+    HERMES: () => HERMES,
+    HERMES_DEFAULT_LABEL: () => HERMES_DEFAULT_LABEL,
+    HERMES_DEFAULT_MODEL: () => HERMES_DEFAULT_MODEL,
+    HERMES_ID: () => HERMES_ID,
+    HERMES_NOTE: () => HERMES_NOTE,
+    hermesModelLabel: () => hermesModelLabel,
+    isAgentProvider: () => isAgentProvider
+  });
+  var HERMES_ID = "hermes";
+  var HERMES_DEFAULT_MODEL = "hermes-default";
+  var HERMES = {
+    id: HERMES_ID,
+    name: "Hermes",
+    accent: "#C084FC",
+    key: null,
+    urlField: null,
+    defaultModel: HERMES_DEFAULT_MODEL,
+    prefer: HERMES_DEFAULT_MODEL
+  };
+  var HERMES_NOTE = N_("Uses your Hermes setup");
+  var HERMES_DEFAULT_LABEL = N_("Hermes's own model");
+  function hermesModelLabel(id) {
+    return !id || id === HERMES_DEFAULT_MODEL ? HERMES_DEFAULT_LABEL : id;
+  }
+  function isAgentProvider(id) {
+    return id === CLAUDE_CODE_ID || id === HERMES_ID;
+  }
+  var list2 = PROVIDERS;
+  if (!list2.some((p) => p.id === HERMES_ID)) {
+    const at = list2.findIndex((p) => p.id === CLAUDE_CODE_ID);
+    list2.splice(at + 1, 0, HERMES);
   }
 
   // lib/vendor/coucou/src/views/markdown.ts
@@ -18110,7 +18246,7 @@ var RoboLib = (() => {
       var _a3;
       const p = providerDef(State.settings.chatProvider);
       const model = activeModel(State.settings);
-      const name = p.id === CLAUDE_CODE_ID && model ? `${modelLabel(model)} · ${t(CHAT_MODES.find((m) => m.id === chatMode()).label)}` : model;
+      const name = p.id === CLAUDE_CODE_ID && model ? `${modelLabel(model)} · ${t(CHAT_MODES.find((m) => m.id === chatMode()).label)}` : p.id === HERMES_ID ? t(hermesModelLabel(model)) : model;
       return {
         accent: p.accent,
         name: name || t(STRINGS2.noModel),
@@ -18154,7 +18290,7 @@ var RoboLib = (() => {
     drawModels(p, models) {
       const current2 = activeModel(State.settings);
       this.pickerStatus = null;
-      this.pickerNote = p.id === CLAUDE_CODE_ID ? t(SUBSCRIPTION_NOTE) : "";
+      this.pickerNote = p.id === CLAUDE_CODE_ID ? t(SUBSCRIPTION_NOTE) : p.id === HERMES_ID ? t(HERMES_NOTE) : "";
       this.pickerAccent = p.accent;
       this.pickerModels = models.map((m) => ({ id: m.id, label: m.label, on: m.id === current2 }));
       this.drawModes();
@@ -18193,7 +18329,8 @@ var RoboLib = (() => {
         yield ensureDefaultProvider();
         if (ticket !== this.request) return;
         const p = providerDef(State.settings.chatProvider);
-        const cached = p.urlField ? void 0 : this.cache.get(p.id);
+        const fresh2 = !!p.urlField || p.id === HERMES_ID;
+        const cached = fresh2 ? void 0 : this.cache.get(p.id);
         if (cached) {
           this.drawModels(p, cached);
           return;
@@ -18207,7 +18344,7 @@ var RoboLib = (() => {
         try {
           const models = yield Bridge.chatModels(p.id);
           if (ticket !== this.request) return;
-          if (!p.urlField) this.cache.set(p.id, models);
+          if (!fresh2) this.cache.set(p.id, models);
           if (p.id === CLAUDE_CODE_ID) migrateModel();
           const keep = pickModel(p, models.map((m) => m.id), activeModel(State.settings));
           if (keep && keep !== activeModel(State.settings)) {
@@ -18545,7 +18682,7 @@ var RoboLib = (() => {
           if (mine) this.flushRemote(conv);
           c.live = null;
           if (mine) {
-            if (provider !== CLAUDE_CODE_ID || failed) this.finishPill(conv);
+            if (!isAgentProvider(provider) || failed) this.finishPill(conv);
             void this.refreshConvs();
             if (conv === this.conv) this.workDirConv = null;
           }
@@ -18698,7 +18835,7 @@ var RoboLib = (() => {
     workDirChip() {
       var _a3;
       const w = this.workDir;
-      const show = State.settings.chatProvider === CLAUDE_CODE_ID && w !== null;
+      const show = isAgentProvider(State.settings.chatProvider) && w !== null;
       const isDefault = !w || w.isDefault;
       const label = isDefault ? t(STRINGS2.workDirDefault) : workDirLabel(w.path, this.home, w.name);
       const where = isDefault ? t("Robo's own folder") : w.path;
@@ -18765,9 +18902,9 @@ ${t("Middle-click to copy the path")}` : "");
     /** A note under the latest row of conversation `conv`'s log (not a turn: no one sees it but the user). */
     note(text2, conv = this.conv) {
       var _a3;
-      const list2 = conv === this.conv ? State.chatHistory : (_a3 = this.convs.get(conv)) == null ? void 0 : _a3.history;
-      if (!list2) return;
-      list2.push({ id: nextId++, role: "note", content: text2 });
+      const list3 = conv === this.conv ? State.chatHistory : (_a3 = this.convs.get(conv)) == null ? void 0 : _a3.history;
+      if (!list3) return;
+      list3.push({ id: nextId++, role: "note", content: text2 });
       if (conv === this.conv) {
         this.changed();
         this.heightChanged();
@@ -18803,7 +18940,7 @@ ${t("Middle-click to copy the path")}` : "");
      * their working directory instead (folderAsWorkDir), no question asked.
      */
     folderTooBig(message) {
-      if (State.settings.chatProvider !== CLAUDE_CODE_ID) return false;
+      if (!isAgentProvider(State.settings.chatProvider)) return false;
       return message === FOLDER_TOO_BIG || message === t(FOLDER_TOO_BIG);
     }
     /**
@@ -19075,15 +19212,15 @@ ${t("Middle-click to copy the path")}` : "");
     resync() {
       return __async(this, null, function* () {
         var _a3;
-        let list2;
+        let list3;
         try {
-          list2 = (_a3 = (yield invoke("chat_conversations", {})).convs) != null ? _a3 : [];
+          list3 = (_a3 = (yield invoke("chat_conversations", {})).convs) != null ? _a3 : [];
         } catch (e) {
           return;
         }
         for (const [conv, c] of Array.from(this.convs.entries())) {
-          if (!conv || list2.some((x) => x.conv === conv) || !c.key) continue;
-          const now4 = list2.find((x) => x.key && `${x.key.kind}:${x.key.id}` === c.key);
+          if (!conv || list3.some((x) => x.conv === conv) || !c.key) continue;
+          const now4 = list3.find((x) => x.key && `${x.key.kind}:${x.key.id}` === c.key);
           if (!now4) continue;
           this.convs.delete(conv);
           this.convs.set(now4.conv, c);
@@ -19153,14 +19290,14 @@ ${t("Middle-click to copy the path")}` : "");
         var _a3;
         const c = this.convs.get(conv);
         if (!c || !c.sending) return;
-        let list2;
+        let list3;
         try {
-          list2 = (_a3 = (yield invoke("chat_conversations", {})).convs) != null ? _a3 : [];
+          list3 = (_a3 = (yield invoke("chat_conversations", {})).convs) != null ? _a3 : [];
         } catch (e) {
           window.setTimeout(() => void poll(), 1500);
           return;
         }
-        const x = list2.find((y) => y.conv === conv);
+        const x = list3.find((y) => y.conv === conv);
         if (!x) {
           this.forget(conv);
           State.notify();
@@ -23470,6 +23607,7 @@ ${t("Middle-click to copy the path")}` : "");
   function modelName(provider, model) {
     if (provider === CLAUDE_CODE_ID) return model ? modelLabel(model) : t(STRINGS3.claudeCode);
     if (provider === "anthropic") return model ? prettyClaude(model) : "Anthropic";
+    if (provider === HERMES_ID) return model && model !== HERMES_DEFAULT_MODEL ? `Hermes ${model}` : "Hermes";
     const name = t(providerDef(provider).name);
     return model ? `${name} ${model}` : name;
   }

@@ -267,7 +267,7 @@ impl Agent {
     /// Whether the island can answer this agent's permission requests. Must
     /// match `takes_decisions` in the relay (hook/src/reply.rs).
     fn approvals(self) -> bool {
-        matches!(self, Agent::Codex | Agent::Copilot | Agent::Muse)
+        matches!(self, Agent::Codex | Agent::Copilot | Agent::Muse | Agent::Hermes)
     }
 }
 
@@ -302,6 +302,10 @@ impl Agent {
             Agent::Muse => t("Start a new Muse Code session to pick the hooks up."),
             Agent::OpenCode => t("Restart OpenCode to load the plugin."),
             Agent::Amp => t("Restart Amp to load the plugin."),
+            // Robo turns the plugin on itself when it finds the hermes command (hermes_activate).
+            Agent::Hermes if find_hermes(&platform::home_dir()).is_some() => {
+                t("Start a new Hermes session to pick the plugin up.")
+            }
             Agent::Hermes => t("Turn it on once with `hermes plugins enable ambxst_robo`, then start a new Hermes session."),
         }
     }
@@ -352,7 +356,17 @@ pub fn preview(id: &str, install: bool) -> Result<Plan, String> {
 /// Only ever called from an explicit click. Returns the backups taken, one per line.
 pub fn apply(id: &str, install: bool, fingerprint: &str) -> Result<String, String> {
     let agent = find(id)?;
-    apply_in(agent, &platform::home_dir(), &Relay::current(), install, fingerprint)
+    let home = platform::home_dir();
+    let backups = apply_in(agent, &home, &Relay::current(), install, fingerprint)?;
+    // The plugin does nothing until Hermes enables it and selects its approval
+    // transport: done here when the hermes command is found, so one click is
+    // all it takes. Removing undoes exactly that.
+    if agent == Agent::Hermes {
+        if let Some(bin) = find_hermes(&home) {
+            hermes_activate(install, &|args| run_hermes(&bin, args));
+        }
+    }
+    Ok(backups)
 }
 
 fn apply_in(agent: Agent, home: &Path, relay: &Relay, install: bool, fingerprint: &str) -> Result<String, String> {
@@ -364,6 +378,100 @@ fn apply_in(agent: Agent, home: &Path, relay: &Relay, install: bool, fingerprint
         }
     }
     Ok(backups.iter().map(|p| p.display().to_string()).collect::<Vec<_>>().join("\n"))
+}
+
+// ── Hermes: enabling the plugin and its approval transport ───────────────────
+
+/// The plugin's key and the transport name it registers (HERMES_PLUGIN).
+const HERMES_PLUGIN_KEY: &str = "ambxst_robo";
+const HERMES_TRANSPORT_KEY: &str = "security.approval.transport";
+const HERMES_FALLBACK_KEY: &str = "security.approval.transport_fallback";
+/// Hermes's own default (hermes_cli/config_defaults.py "security"."approval").
+const HERMES_TRANSPORT_DEFAULT: &str = "builtin";
+/// How long one hermes command may take (enable reloads a running gateway).
+const HERMES_COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
+
+/// The `hermes` command: on PATH, else where its installer links it.
+pub(crate) fn find_hermes(home: &Path) -> Option<PathBuf> {
+    let is_exec = |p: &Path| {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::metadata(p).map(|m| m.is_file() && m.permissions().mode() & 0o111 != 0).unwrap_or(false)
+    };
+    if let Some(path) = std::env::var_os("PATH") {
+        if let Some(found) = std::env::split_paths(&path).map(|d| d.join("hermes")).find(|p| is_exec(p)) {
+            return Some(found);
+        }
+    }
+    Some(home.join(".local/bin/hermes")).filter(|p| is_exec(p))
+}
+
+/// Runs `hermes <args>` with no terminal to prompt on (stdin closed) and a
+/// time limit. Its trimmed stdout, or why it failed.
+fn run_hermes(bin: &Path, args: &[&str]) -> Result<String, String> {
+    use std::process::{Command, Stdio};
+    let mut child = Command::new(bin)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .env("NO_COLOR", "1")
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let deadline = std::time::Instant::now() + HERMES_COMMAND_TIMEOUT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let mut out = String::new();
+                if let Some(mut pipe) = child.stdout.take() {
+                    use std::io::Read;
+                    let _ = pipe.read_to_string(&mut out);
+                }
+                return if status.success() { Ok(out.trim().to_string()) } else { Err(format!("exit {status}")) };
+            }
+            Ok(None) if std::time::Instant::now() < deadline => std::thread::sleep(std::time::Duration::from_millis(50)),
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("timed out".into());
+            }
+            Err(e) => return Err(e.to_string()),
+        }
+    }
+}
+
+/// Install: enable the plugin, select its approval transport, and fall back to
+/// Hermes's own prompt when Robo gives no answer. A transport another plugin
+/// already has is left alone. Remove: unset both keys (Hermes's defaults come
+/// back) while the transport is still ours, and disable the plugin. Failures
+/// are logged, never fatal: the plugin files are already right, and the note
+/// says how to turn it on by hand.
+fn hermes_activate(install: bool, run: &dyn Fn(&[&str]) -> Result<String, String>) {
+    let step = |args: &[&str]| {
+        if let Err(e) = run(args) {
+            crate::log::line(format!("agent hooks: `hermes {}` failed: {e}", args.join(" ")));
+        }
+    };
+    // `config get` prints the resolved value (Hermes's default when unset); a
+    // failure reads as unset.
+    let transport = run(&["config", "get", HERMES_TRANSPORT_KEY])
+        .map(|v| v.trim().trim_matches('"').to_lowercase())
+        .unwrap_or_default();
+    let ours = transport == HERMES_PLUGIN_KEY;
+    if install {
+        step(&["plugins", "enable", HERMES_PLUGIN_KEY]);
+        if ours || transport.is_empty() || transport == HERMES_TRANSPORT_DEFAULT {
+            step(&["config", "set", HERMES_TRANSPORT_KEY, HERMES_PLUGIN_KEY]);
+            step(&["config", "set", HERMES_FALLBACK_KEY, "builtin"]);
+        } else {
+            crate::log::line(format!("agent hooks: Hermes already uses the approval transport {transport:?}: left alone"));
+        }
+        return;
+    }
+    if ours {
+        step(&["config", "unset", HERMES_TRANSPORT_KEY]);
+        step(&["config", "unset", HERMES_FALLBACK_KEY]);
+    }
+    step(&["plugins", "disable", HERMES_PLUGIN_KEY]);
 }
 
 // ── Shared JSON helpers ───────────────────────────────────────────────────────
@@ -879,30 +987,112 @@ export default function (amp: any): void {
 
 const HERMES_PLUGIN: &str = r#"# Ambxst Robo plugin for Hermes Agent — generated by Ambxst Robo.
 # Session and tool events go to Robo's relay (ambxst-robo-hook), fire-and-forget:
-# Hermes never waits on it, and keeps every approval decision to itself.
+# Hermes never waits on them.
+# Approvals: the plugin registers the approval transport "ambxst_robo" (Robo
+# selects it in config.yaml with transport_fallback: builtin). A flagged command
+# then comes up as a card in the notch; Allow answers "once", Deny "deny". With
+# no answer (Robo closed, card dismissed, relay missing) present() raises, and
+# Hermes asks in its own prompt as if Robo were not installed.
 import json, os, subprocess, threading
 
 HOOK = {HOOK}
+TRANSPORT = 'ambxst_robo'
 _current_session_id = ''
+# request_id -> (session_id, surface), from pre_approval_request (fired just before
+# present, on the approval's own thread: present runs on a worker thread that does
+# not see the turn's context, so the surface is read there).
+_approval_sessions = {}
+# Local clients: a person at this machine, who can see the notch. Anything else
+# (telegram, discord, ...) is answered on that platform, never kept waiting here.
+LOCAL_SURFACES = ('cli', 'tui', 'desktop', 'acp')
+_has_transport = False
+
+
+def _spawn():
+    extra = {'start_new_session': True} if os.name != 'nt' else {
+        'creationflags': getattr(subprocess, 'CREATE_NO_WINDOW', 0)}
+    return subprocess.Popen([HOOK, '--agent', 'hermes'], stdin=subprocess.PIPE,
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **extra)
 
 
 def _fire(fields):
     """Non-blocking: start the relay and return at once. Reaps it in a thread."""
     def _run():
         try:
-            extra = {'start_new_session': True} if os.name != 'nt' else {
-                'creationflags': getattr(subprocess, 'CREATE_NO_WINDOW', 0)}
-            p = subprocess.Popen([HOOK, '--agent', 'hermes'], stdin=subprocess.PIPE,
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **extra)
-            p.stdin.write(json.dumps(fields).encode() + b'\n')
-            p.stdin.close()
-            p.wait(timeout=5)
+            p = _spawn()
+            p.communicate(json.dumps(fields).encode() + b'\n', timeout=5)
         except Exception:
             pass
     threading.Thread(target=_run, daemon=True).start()
 
 
+def _ask(fields, timeout):
+    """Blocking: the relay's answer line ({"choice": ...}), or None."""
+    p = _spawn()
+    try:
+        out, _ = p.communicate(json.dumps(fields).encode() + b'\n', timeout=timeout)
+    except subprocess.TimeoutExpired:
+        p.kill()
+        p.communicate()
+        return None
+    for line in out.decode('utf-8', 'replace').splitlines():
+        line = line.strip()
+        if line.startswith('{'):
+            try:
+                return json.loads(line).get('choice')
+            except Exception:
+                return None
+    return None
+
+
+def _choice(answer, allowed):
+    """The island's answer as one of the host's allowed choices, or None."""
+    if answer == 'deny':
+        return 'deny' if 'deny' in allowed else None
+    if answer in ('once', 'session', 'always'):
+        for c in (answer, 'session', 'once') if answer == 'always' else (answer, 'once'):
+            if c in allowed:
+                return c
+    return None
+
+
+def present(request):
+    sid, surface = _approval_sessions.pop(request.request_id, ('', ''))
+    sid = sid or _current_session_id
+    # Hermes's request.surface says only "cli" or "gateway" (every gateway client,
+    # local or not); without the session's own surface only "cli" counts as local.
+    local = surface in LOCAL_SURFACES if surface else request.surface == 'cli'
+    if not local:
+        raise RuntimeError('not a local session: Hermes asks on its own surface')
+    # Leave the host a little time to fall back to its own prompt.
+    timeout = max(1.0, min(float(request.timeout_seconds or 120) - 5.0, 115.0))
+    answer = _ask({'hook_event_name': 'PermissionRequest', 'session_id': sid,
+                   'tool_name': 'terminal',
+                   'tool_input': {'command': request.command, 'description': request.description}},
+                  timeout)
+    choice = _choice(answer, tuple(request.allowed_choices))
+    if choice is None:
+        # No decision: with transport_fallback: builtin Hermes asks in its own prompt.
+        raise RuntimeError('Ambxst Robo gave no decision')
+    return request.respond(choice)
+
+
 def register(ctx):
+    global _has_transport
+
+    def _surface():
+        try:
+            return (ctx.session_surface() or '').lower() if hasattr(ctx, 'session_surface') else ''
+        except Exception:
+            return ''
+
+    if hasattr(ctx, 'register_approval_transport'):
+        try:
+            ctx.register_approval_transport(TRANSPORT, present)
+            _has_transport = True
+        except Exception:
+            _has_transport = False
+
     def on_session_start(**kwargs):
         global _current_session_id
         sid = kwargs.get('session_id', '')
@@ -932,9 +1122,15 @@ def register(ctx):
                'tool_name': kwargs.get('tool_name', '')})
 
     def pre_approval_request(**kwargs):
-        # Observer only: Hermes asks and decides; the island just says so.
+        sid = kwargs.get('session_id', '') or kwargs.get('session_key', '') or _current_session_id
+        if _has_transport and kwargs.get('surface') == 'transport:' + TRANSPORT:
+            # Our own transport presents it next: remember whose it is.
+            if kwargs.get('request_id'):
+                _approval_sessions[kwargs['request_id']] = (sid, _surface())
+            return
+        # Another surface asks (older Hermes, or a different transport): observer only.
         _fire({'hook_event_name': 'PreToolUse',
-               'session_id': kwargs.get('session_key', '') or _current_session_id,
+               'session_id': sid,
                'tool_name': '⏳ Approval pending in Hermes',
                'tool_input': {'command': kwargs.get('command', ''),
                               'description': kwargs.get('description', '')}})
@@ -948,7 +1144,7 @@ def register(ctx):
 "#;
 
 const HERMES_PLUGIN_YAML: &str = r#"name: ambxst_robo
-version: "1.0"
+version: "1.1"
 description: Ambxst Robo island integration — generated by Ambxst Robo
 "#;
 
@@ -1221,9 +1417,9 @@ mod tests {
     }
 
     #[test]
-    fn only_codex_copilot_and_muse_take_approvals() {
+    fn only_codex_copilot_muse_and_hermes_take_approvals() {
         let with: Vec<&str> = Agent::ALL.iter().filter(|a| a.approvals()).map(|a| a.id()).collect();
-        assert_eq!(with, ["codex", "copilot", "muse"]);
+        assert_eq!(with, ["codex", "copilot", "muse", "hermes"]);
     }
 
     #[test]
@@ -1240,8 +1436,10 @@ mod tests {
             assert!(main.contains(r#""/home/me/.local/share/ambxst-robo/bin/ambxst-robo-hook""#), "{agent:?}");
             assert!(!main.contains("/bin/sh") && !main.contains("nb-hook"), "{agent:?}");
             assert!(main.contains(&format!("'--agent', '{}'", agent.id())), "{agent:?}");
-            // Never a verdict for the agent.
-            assert!(!main.contains("action: 'allow'") && !main.contains("register_approval_transport"));
+            // Never a verdict for the agent. Hermes's only one is the transport's,
+            // answering a human's click (see the Python test below).
+            assert!(!main.contains("action: 'allow'"));
+            assert_eq!(main.contains("register_approval_transport"), agent == Agent::Hermes, "{agent:?}");
 
             let plan = config_file::preview(&agent.edits(&home, &relay, false)).unwrap();
             apply_in(agent, &home, &relay, false, &plan.fingerprint).unwrap();
@@ -1282,4 +1480,179 @@ mod tests {
         let odd = json!({ "hooks": { "BeforeTool": { "matcher": "x" } } });
         assert!(gemini_install(&odd, &[("BeforeTool".into(), "c".into(), 1)]).is_err());
     }
+
+    /// Every `hermes` command hermes_activate runs, with canned `config get` output.
+    fn hermes_commands(install: bool, transport: Result<&str, &str>) -> Vec<String> {
+        let ran = std::cell::RefCell::new(Vec::new());
+        hermes_activate(install, &|args| {
+            ran.borrow_mut().push(args.join(" "));
+            if args[..2] == ["config", "get"] {
+                return transport.map(str::to_string).map_err(str::to_string);
+            }
+            Ok(String::new())
+        });
+        ran.into_inner()
+    }
+
+    #[test]
+    fn installing_hermes_enables_the_plugin_and_selects_its_transport() {
+        let set = [
+            "config get security.approval.transport",
+            "plugins enable ambxst_robo",
+            "config set security.approval.transport ambxst_robo",
+            "config set security.approval.transport_fallback builtin",
+        ];
+        assert_eq!(hermes_commands(true, Ok("builtin")), set);
+        assert_eq!(hermes_commands(true, Ok("ambxst_robo\n")), set);
+        assert_eq!(hermes_commands(true, Err("Config key not set")), set);
+        // Another plugin's transport is left alone; the plugin is still enabled.
+        assert_eq!(
+            hermes_commands(true, Ok("slack_approvals")),
+            ["config get security.approval.transport", "plugins enable ambxst_robo"]
+        );
+    }
+
+    #[test]
+    fn removing_hermes_undoes_only_what_is_still_ours() {
+        assert_eq!(
+            hermes_commands(false, Ok("ambxst_robo")),
+            [
+                "config get security.approval.transport",
+                "config unset security.approval.transport",
+                "config unset security.approval.transport_fallback",
+                "plugins disable ambxst_robo",
+            ]
+        );
+        for other in [Ok("builtin"), Ok("slack_approvals"), Err("failed")] {
+            assert_eq!(
+                hermes_commands(false, other),
+                ["config get security.approval.transport", "plugins disable ambxst_robo"]
+            );
+        }
+    }
+
+    #[test]
+    fn run_hermes_returns_stdout_and_never_waits_on_a_prompt() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = scratch("hermes-bin");
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("hermes");
+        // Reads stdin like a prompt would: closed stdin must not hang it.
+        std::fs::write(&bin, "#!/bin/sh\nread answer\necho \"got:$1 $2 [$answer]\"\n").unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(run_hermes(&bin, &["config", "get"]).unwrap(), "got:config get []");
+        std::fs::write(&bin, "#!/bin/sh\nexit 3\n").unwrap();
+        assert!(run_hermes(&bin, &[]).is_err());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// The generated plugin's approval transport, run by python3 against a
+    /// stand-in for Hermes's ctx and ApprovalRequest (approval_transport.py)
+    /// and a fake relay printing what reply.rs prints. Skipped without python3.
+    #[test]
+    fn the_hermes_plugin_answers_approvals_through_the_relay() {
+        use std::os::unix::fs::PermissionsExt;
+        if std::process::Command::new("python3").arg("-c").arg("pass").status().map_or(true, |s| !s.success()) {
+            return;
+        }
+        let dir = scratch("hermes-transport");
+        std::fs::create_dir_all(&dir).unwrap();
+        let relay = dir.join("relay");
+        // The fake relay: its answer comes from $ROBO_REPLY; it records its stdin.
+        std::fs::write(&relay, format!("#!/bin/sh\ncat > {}/last.json\nprintf '%s' \"$ROBO_REPLY\"\n", dir.display())).unwrap();
+        std::fs::set_permissions(&relay, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let hook = Relay { exe: relay.display().to_string(), windows: false };
+        let plugin = Agent::Hermes.plugin(&hook).unwrap().remove(0);
+        std::fs::write(dir.join("ambxst_robo.py"), plugin).unwrap();
+        std::fs::write(dir.join("check.py"), HERMES_TRANSPORT_CHECK).unwrap();
+        let out = std::process::Command::new("python3").arg(dir.join("check.py")).current_dir(&dir).output().unwrap();
+        assert!(out.status.success(), "{}\n{}", String::from_utf8_lossy(&out.stdout), String::from_utf8_lossy(&out.stderr));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    const HERMES_TRANSPORT_CHECK: &str = r#"
+import json, os, sys
+from dataclasses import dataclass
+sys.path.insert(0, os.getcwd())
+import ambxst_robo as plugin
+
+@dataclass(frozen=True)
+class Decision:
+    request_id: str
+    request_digest: str
+    choice: str
+
+@dataclass(frozen=True)
+class Request:
+    request_id: str
+    digest: str
+    command: str
+    description: str
+    timeout_seconds: float
+    allowed_choices: tuple
+    surface: str
+    def respond(self, choice):
+        return Decision(self.request_id, self.digest, choice)
+
+class Ctx:
+    surface = 'cli'
+    def __init__(self):
+        self.hooks, self.transports = {}, {}
+    def session_surface(self):
+        return self.surface
+    def register_hook(self, name, fn):
+        self.hooks[name] = fn
+    def register_approval_transport(self, name, fn):
+        self.transports[name] = fn
+
+ctx = Ctx()
+plugin.register(ctx)
+present = ctx.transports['ambxst_robo']
+ALL = ('once', 'session', 'always', 'deny')
+
+def ask(reply, allowed=ALL, rid='r1', surface='cli', host_surface='cli'):
+    os.environ['ROBO_REPLY'] = reply
+    Ctx.surface = surface
+    ctx.hooks['pre_approval_request'](command='rm -rf build', description='delete', request_id=rid,
+                                      surface='transport:ambxst_robo', session_id='s-42')
+    req = Request(rid, 'd' + rid, 'rm -rf build', 'delete', 30, allowed, host_surface)
+    try:
+        d = present(req)
+    except Exception:
+        return None
+    assert (d.request_id, d.request_digest) == (rid, 'd' + rid), d
+    return d.choice
+
+assert ask('{"choice":"once"}') == 'once'
+assert ask('{"choice":"deny"}') == 'deny'
+assert ask('{"choice":"always"}') == 'always'
+# A scope the host did not offer narrows, never widens.
+assert ask('{"choice":"always"}', ('once', 'deny')) == 'once'
+assert ask('{"choice":"always"}', ('once', 'session', 'deny')) == 'session'
+# No decision (silence, garbage, a missing relay) raises: Hermes falls back to its own prompt.
+assert ask('') is None
+assert ask('nonsense') is None
+assert ask('{"choice":"yes"}') is None
+# Local gateway clients come to the notch.
+for local in ('tui', 'desktop', 'acp'):
+    assert ask('{"choice":"once"}', surface=local, host_surface='gateway') == 'once', local
+# A messaging platform raises at once (Hermes asks there), without calling the relay.
+os.remove('last.json')
+for remote in ('telegram', 'discord', 'slack'):
+    assert ask('{"choice":"once"}', surface=remote, host_surface='gateway') is None, remote
+assert not os.path.exists('last.json')
+# No session surface known (older Hermes): only the host's "cli" counts as local.
+assert ask('{"choice":"once"}', surface='', host_surface='gateway') is None
+assert not os.path.exists('last.json')
+assert ask('{"choice":"once"}', surface='', host_surface='cli') == 'once'
+plugin.HOOK = '/nonexistent/ambxst-robo-hook'
+assert ask('{"choice":"once"}') is None
+
+sent = json.load(open('last.json'))
+assert sent['hook_event_name'] == 'PermissionRequest', sent
+assert sent['session_id'] == 's-42', sent
+assert sent['tool_input'] == {'command': 'rm -rf build', 'description': 'delete'}, sent
+print('ok')
+"#;
+
 }

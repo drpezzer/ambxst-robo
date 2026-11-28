@@ -25,6 +25,7 @@ import {
   CHAT_MODES, CHAT_PILL_ID, CHAT_PILL_NAME, CLAUDE_CODE, CLAUDE_CODE_ID, MODES_TITLE, SUBSCRIPTION_NOTE, chatMode, ensureDefaultProvider,
   migrateModel, modelLabel, setChatMode, type ChatModeId,
 } from "../claudecode";
+import { HERMES_ID, HERMES_NOTE, hermesModelLabel, isAgentProvider } from "../hermes";
 
 export { parseMarkdown, parseInline, safeWebUrl } from "@coucou/views/markdown";
 
@@ -408,7 +409,7 @@ class Chat {
     // Port: Claude Code shows its model's name and the permission mode.
     const name = p.id === CLAUDE_CODE_ID && model
       ? `${modelLabel(model)} · ${t(CHAT_MODES.find((m) => m.id === chatMode())!.label)}`
-      : model;
+      : p.id === HERMES_ID ? t(hermesModelLabel(model)) : model;
     return {
       accent: p.accent,
       name: name || t(STRINGS.noModel),
@@ -456,7 +457,7 @@ class Chat {
     const current = activeModel(State.settings);
     this.pickerStatus = null;
     // Port: Claude Code needs no key; a line under its models says what it uses.
-    this.pickerNote = p.id === CLAUDE_CODE_ID ? t(SUBSCRIPTION_NOTE) : "";
+    this.pickerNote = p.id === CLAUDE_CODE_ID ? t(SUBSCRIPTION_NOTE) : p.id === HERMES_ID ? t(HERMES_NOTE) : "";
     this.pickerAccent = p.accent;
     this.pickerModels = models.map((m) => ({ id: m.id, label: m.label, on: m.id === current }));
     this.drawModes();
@@ -502,7 +503,9 @@ class Chat {
     await ensureDefaultProvider();
     if (ticket !== this.request) return;
     const p = providerDef(State.settings.chatProvider);
-    const cached = p.urlField ? undefined : this.cache.get(p.id);
+    // Port: Hermes's list grows once a session offered its models (hermes_chat.rs).
+    const fresh = !!p.urlField || p.id === HERMES_ID;
+    const cached = fresh ? undefined : this.cache.get(p.id);
     if (cached) {
       this.drawModels(p, cached);
       return;
@@ -517,7 +520,7 @@ class Chat {
     try {
       const models = await Bridge.chatModels(p.id);
       if (ticket !== this.request) return;
-      if (!p.urlField) this.cache.set(p.id, models);
+      if (!fresh) this.cache.set(p.id, models);
       if (p.id === CLAUDE_CODE_ID) migrateModel();
       const keep = pickModel(p, models.map((m) => m.id), activeModel(State.settings));
       if (keep && keep !== activeModel(State.settings)) {
@@ -900,7 +903,7 @@ class Chat {
       if (mine) {
         // Claude Code's turn ends with its ChatTurnDone hook (main.ts); the
         // other providers send none, so their mini finishes here.
-        if (provider !== CLAUDE_CODE_ID || failed) this.finishPill(conv);
+        if (!isAgentProvider(provider) || failed) this.finishPill(conv);
         void this.refreshConvs();
         // Port (his ask): the turn may have pinned (or lost) its working directory.
         if (conv === this.conv) this.workDirConv = null;
@@ -1074,7 +1077,7 @@ class Chat {
   /** The folder chip (Claude Code's chats only, like Remote Control). */
   workDirChip(): WorkDirChip {
     const w = this.workDir;
-    const show = State.settings.chatProvider === CLAUDE_CODE_ID && w !== null;
+    const show = isAgentProvider(State.settings.chatProvider) && w !== null;
     const isDefault = !w || w.isDefault;
     const label = isDefault ? t(STRINGS.workDirDefault) : workDirLabel(w!.path, this.home, w!.name);
     const where = isDefault ? t("Robo's own folder") : w!.path;
@@ -1186,7 +1189,7 @@ class Chat {
    * their working directory instead (folderAsWorkDir), no question asked.
    */
   folderTooBig(message: string): boolean {
-    if (State.settings.chatProvider !== CLAUDE_CODE_ID) return false;
+    if (!isAgentProvider(State.settings.chatProvider)) return false;
     return message === FOLDER_TOO_BIG || message === t(FOLDER_TOO_BIG);
   }
 

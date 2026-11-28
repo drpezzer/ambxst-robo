@@ -222,6 +222,24 @@ async fn handle(app: AppHandle, mut pipe: impl Relay) {
         return;
     }
 
+    // Port: an approval from a Hermes session one of the chat's own turns
+    // runs right now (the Hermes plugin's approval transport answers every
+    // command approval, ACP sessions included: hermes_chat.rs). It is that
+    // conversation's card, as its Claude Code turns' are, not a second pill's.
+    let sid = payload.get("session_id").and_then(Value::as_str).unwrap_or_default().to_string();
+    if !sid.is_empty() {
+        if let Some((conv, true)) = app.state::<crate::chat::Chats>().conv_for_session(&sid) {
+            let card = chat_card(&payload, &conv);
+            log::line(format!("hook PermissionRequest (conversation {conv})"));
+            if let Some(d) = ask_island_chat(&app, card).await {
+                let _ = pipe.write_all(format!("{d}\n").as_bytes()).await;
+                let _ = pipe.flush().await;
+            }
+            pipe.finish();
+            return;
+        }
+    }
+
     let id = format!("{}-{}", std::process::id(), COUNTER.fetch_add(1, Ordering::Relaxed));
     let (tx, mut rx) = mpsc::channel::<Reply>(4);
     {
@@ -286,6 +304,20 @@ impl Drop for ChatRequest {
             let _ = self.app.emit_to(WINDOW_LABEL, "chat-permission-gone", json!({ "request_id": self.id }));
         }
     }
+}
+
+/// Port: a relay PermissionRequest as the chat card of conversation `conv`
+/// (the fields the chat's cards carry, see claude_code.rs run()).
+fn chat_card(payload: &Value, conv: &str) -> Value {
+    let field = |k: &str| payload.get(k).cloned().unwrap_or(Value::Null);
+    json!({
+        "tool_name": payload.get("tool_name").and_then(Value::as_str).unwrap_or("Tool"),
+        "tool_input": field("tool_input"),
+        "description": field("description"),
+        "session_id": field("session_id"),
+        "cwd": field("cwd"),
+        "coucou_conv": conv,
+    })
 }
 
 /// Shows a chat run's permission request or question on the island and waits
@@ -415,6 +447,15 @@ fn tag_helper(payload: &mut Value, event: &str) {
 #[cfg(test)]
 mod helper_tests {
     use super::*;
+
+    #[test]
+    fn a_relay_approval_becomes_the_chats_card() {
+        let p = json!({"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"rm x"},"session_id":"h-1","cwd":"/w","coucou_agent":"hermes"});
+        let card = chat_card(&p, "c-2");
+        assert_eq!(card["coucou_conv"], "c-2");
+        assert_eq!(card["tool_input"]["command"], "rm x");
+        assert!(card.get("coucou_agent").is_none());
+    }
 
     #[test]
     fn a_terminal_sessions_subagent_gets_a_helper_pill() {

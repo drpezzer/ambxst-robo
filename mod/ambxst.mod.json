@@ -3,7 +3,7 @@
   "manifestVersion": 1,
   "id": "drpezzer.ambxst-robo",
   "name": "Ambxst Robo",
-  "version": "1.1.3",
+  "version": "1.2.0",
   "description": "Ambxst Robo in Ambxst's notch, a port of Coucou (Louis-CFM/coucou): Robo watches your AI coding agents, lets you approve and answer from the notch, chat, drop files and keep an eye on your services.",
   "license": "AGPL-3.0-or-later",
   "author": "drpezzer",
@@ -13,7 +13,11 @@
     "ambxst": ">=1.3.10 <2.0.0",
     "testedBaseCommits": [
       "bc60230283a3822eec2e23c949f44990480d0f43",
-      "1e1a56493582f34e5e5593bc9d3c2f87246266fb"
+      "1e1a56493582f34e5e5593bc9d3c2f87246266fb",
+      "83e8462a6b03d4a7d428d5c7365e4ec03f3b63a9",
+      "5d71e924212ce2c0203e7448e0b1e3db52608640",
+      "a3b5d977591c4eca2e48868c9f0ac04c63a3a23e",
+      "5db90ba000713b5cb991a2abce1b766ab47fbd2b"
     ]
   },
   "dependencies": [],

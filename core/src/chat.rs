@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use crate::host::AppHandle;
 
 use crate::settings::Settings;
-use crate::{claude, claude_code, local_chat, openai_compat, secrets};
+use crate::{claude, claude_code, hermes_chat, local_chat, openai_compat, secrets};
 
 pub const ANTHROPIC: &str = "anthropic";
 
@@ -107,6 +107,14 @@ struct Conversation {
     /// session per working folder; `--resume` finds it only there). None =
     /// Coucou's own folder (claude_code::work_dir).
     cli_dir: Option<std::path::PathBuf>,
+    /// Port: the Hermes session (hermes_chat.rs) and how many plain turns it
+    /// had seen, like `cli_session`: kept apart so neither CLI is ever handed
+    /// the other's session. Not saved: a reopened chat starts a new one.
+    hermes_session: Option<(String, usize)>,
+    /// Port: every Hermes session this conversation's turns ran in, known as
+    /// soon as a turn opened it: the relay's events and approvals from it
+    /// (the Hermes plugin's) are this conversation's (pipe.rs).
+    hermes_ids: Vec<String>,
     /// Port: where the conversation is kept (history.rs).
     meta: Meta,
     /// Port: the message a turn is answering right now, so an island started
@@ -308,6 +316,35 @@ impl Chat {
         }
     }
 
+    /// Port: the Hermes session to go on with for `turn`: the one that
+    /// answered the conversation so far, None when another provider answered
+    /// after it (its turns then go along as a transcript).
+    pub fn hermes_session(&self, turn: &Turn) -> Option<String> {
+        let c = self.inner.lock().unwrap();
+        match &c.hermes_session {
+            Some((id, seen)) if c.epoch == turn.epoch && *seen == c.plain.len() => Some(id.clone()),
+            _ => None,
+        }
+    }
+
+    /// Port: a turn of this conversation opened Hermes session `id`.
+    pub fn note_hermes_session(&self, id: &str) {
+        let mut c = self.inner.lock().unwrap();
+        if !c.hermes_ids.iter().any(|x| x == id) {
+            c.hermes_ids.push(id.to_string());
+        }
+    }
+
+    /// Port: records the Hermes session that answered `turn` (call after `commit_turns`).
+    pub fn set_hermes_session(&self, turn: &Turn, id: &str) {
+        let mut c = self.inner.lock().unwrap();
+        if c.epoch != turn.epoch || c.owner.as_deref() != Some(turn.provider.as_str()) {
+            return;
+        }
+        let seen = c.plain.len();
+        c.hermes_session = Some((id.to_string(), seen));
+    }
+
     /// Port (his ask): the folder the Claude Code session `turn` would resume
     /// lives in (Coucou's own folder when none was recorded).
     pub fn cli_dir(&self) -> std::path::PathBuf {
@@ -396,6 +433,8 @@ impl Chat {
             plain,
             cli_session: opened.cli_session.clone().map(|id| (id, seen)),
             cli_dir: opened.cli_dir.clone(),
+            hermes_session: None,
+            hermes_ids: Vec::new(),
             meta: Meta {
                 id: stored.map(|s| s.id.clone()),
                 created: stored.map(|s| s.created).unwrap_or_else(crate::history::now_ms),
@@ -474,7 +513,9 @@ impl Chat {
     /// the chats column, or one of its own turns): "Open terminal" shows the chat.
     pub fn holds_session(&self, id: &str) -> bool {
         let c = self.inner.lock().unwrap();
-        c.meta.external.as_ref().is_some_and(|e| e.session == id) || c.meta.cli_ids.iter().any(|s| s == id)
+        c.meta.external.as_ref().is_some_and(|e| e.session == id)
+            || c.meta.cli_ids.iter().any(|s| s == id)
+            || c.hermes_ids.iter().any(|s| s == id)
     }
 
     /// Port: writes which conversation is open (`current-chat.json`), so a
@@ -834,6 +875,7 @@ pub fn model_for(settings: &Settings, provider: &str) -> String {
         .filter(|m| !m.is_empty())
         .or_else(|| openai_compat::provider(provider).map(|p| p.default_model.to_string()))
         .or_else(|| (provider == claude_code::ID).then(|| claude_code::DEFAULT_MODEL.to_string()))
+        .or_else(|| (provider == hermes_chat::ID).then(|| hermes_chat::DEFAULT_MODEL.to_string()))
         .unwrap_or_default()
 }
 
@@ -903,6 +945,8 @@ pub async fn send(
     let reply = if provider == claude_code::ID {
         let mode = claude_code::ChatMode::from_setting(&settings.claude_code_chat_mode);
         claude_code::send(app, chat, &model, mode, query, context, &settings.chat_work_dir, rx).await
+    } else if provider == hermes_chat::ID {
+        hermes_chat::send(app, chat, &model, query, context, &settings.chat_work_dir, rx).await
     } else {
         let answer = async {
             if provider == ANTHROPIC || provider.is_empty() {
@@ -950,6 +994,9 @@ pub async fn models(settings: &Settings, provider: &str) -> Result<Vec<ModelInfo
     }
     if provider == claude_code::ID {
         return Ok(claude_code::models());
+    }
+    if provider == hermes_chat::ID {
+        return Ok(hermes_chat::models(&model_for(settings, provider)));
     }
     if let Some(p) = openai_compat::provider(provider) {
         let key = secrets::get(p.key).ok_or_else(no_key)?;
@@ -1238,5 +1285,22 @@ mod tests {
             assert!(!is_inside(&inbox, &inbox.join("linkdir")));
         }
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn a_hermes_session_is_its_conversations_and_never_claudes() {
+        let chat = Chat::default();
+        let t = chat.begin("hermes");
+        assert_eq!(chat.hermes_session(&t), None);
+        chat.note_hermes_session("h-1");
+        assert!(chat.holds_session("h-1"));
+        chat.commit_turns(&t, &[("user", "q".into()), ("assistant", "a".into())]);
+        chat.set_hermes_session(&t, "h-1");
+        assert_eq!(chat.hermes_session(&chat.begin("hermes")).as_deref(), Some("h-1"));
+        assert_eq!(chat.cli_session(&chat.begin("claudecode")), None);
+        // Claude Code answered since: Hermes starts over with a transcript.
+        let c = chat.begin("claudecode");
+        chat.commit_turns(&c, &[("user", "q2".into()), ("assistant", "a2".into())]);
+        assert_eq!(chat.hermes_session(&chat.begin("hermes")), None);
     }
 }

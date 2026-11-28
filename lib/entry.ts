@@ -44,6 +44,7 @@ export * as Misc from "./views/misc";
 export * as DesktopMascot from "./views/desktop";
 export * as SettingsWin from "./views/settings";
 export * as ClaudeCode from "./claudecode";
+export * as Hermes from "./hermes";
 export * as ChatHistory from "./views/history";
 export * as Palette from "./palette";
 export * as Media from "./media";

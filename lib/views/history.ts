@@ -12,6 +12,7 @@ import { State } from "@coucou/core/state";
 import { N_, t } from "@coucou/i18n/i18n";
 import { island } from "../main";
 import { CLAUDE_CODE, CLAUDE_CODE_ID, modelLabel } from "../claudecode";
+import { HERMES_DEFAULT_MODEL, HERMES_ID } from "../hermes";
 import { chat, rowsOf, type CoreChat, type CoreConv } from "./chat";
 
 const STRINGS = {
@@ -63,6 +64,7 @@ function prettyClaude(id: string): string {
 export function modelName(provider: string, model: string): string {
   if (provider === CLAUDE_CODE_ID) return model ? modelLabel(model) : t(STRINGS.claudeCode);
   if (provider === "anthropic") return model ? prettyClaude(model) : "Anthropic";
+  if (provider === HERMES_ID) return model && model !== HERMES_DEFAULT_MODEL ? `Hermes ${model}` : "Hermes";
   const name = t(providerDef(provider).name);
   return model ? `${name} ${model}` : name;
 }

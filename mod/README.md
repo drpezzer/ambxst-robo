@@ -6,7 +6,7 @@ Version 1.1.0 — see the [changelog](../CHANGELOG.md).
 
 Ambxst Robo puts a small robot in [Ambxst](https://github.com/Axenide/Ambxst)'s
 notch. It keeps an eye on your AI coding agents (Claude Code, Codex, Gemini
-CLI, Cursor Agent, GitHub Copilot CLI and others) and lets you deal with them
+CLI, Cursor Agent, GitHub Copilot CLI, Hermes and others) and lets you deal with them
 without leaving what you are doing:
 
 - approve or deny permission requests and answer agents' questions from the notch;
@@ -87,7 +87,7 @@ agents' hooks reach it through the relay on `$XDG_RUNTIME_DIR/ambxst-robo.sock`.
 - [Claude Code](https://docs.anthropic.com/en/docs/claude-code) (the `claude`
   CLI on your `PATH`) for Claude Code sessions in the notch and for the chat's
   Claude Code mode. Other agents (Codex, Gemini CLI, Cursor Agent, GitHub
-  Copilot CLI…) are optional.
+  Copilot CLI, Hermes…) are optional; Hermes can also be the chat's agent (pick it in the chat's provider list).
 - The Secret Service (GNOME Keyring, KWallet…) if you want to store API keys.
 
 ## Install

@@ -9,10 +9,11 @@
 use serde_json::{json, Map, Value};
 
 /// The agents whose permission requests the island can answer: Claude Code
-/// (no `--agent`), Codex, Copilot CLI and Muse Code. Any decision for another
-/// agent is ignored here too, whatever the app sent.
+/// (no `--agent`), Codex, Copilot CLI, Muse Code and Hermes (through the
+/// plugin's approval transport). Any decision for another agent is ignored
+/// here too, whatever the app sent.
 pub fn takes_decisions(agent: &str) -> bool {
-    matches!(agent, "" | "codex" | "copilot" | "muse")
+    matches!(agent, "" | "codex" | "copilot" | "muse" | "hermes")
 }
 
 /// Agents that read a JSON object on stdout after every hook and get `{}` —
@@ -48,6 +49,18 @@ pub fn stdout(agent: &str, event: &str, decision: Option<&str>, question: Option
                 None if agent == "copilot" => Some(json!({ "permissionDecision": "ask" }).to_string()),
                 None => None,
             }
+        }
+        // Hermes: the plugin's approval transport reads {"choice": ...} and
+        // answers the host with it. Silence: the plugin raises, and Hermes asks
+        // in its own prompt (transport_fallback: builtin).
+        "hermes" => {
+            let word = match decision.map(str::trim) {
+                Some("allow") => "once",
+                Some("always") => "always",
+                Some("deny") => "deny",
+                _ => return None,
+            };
+            Some(json!({ "choice": word }).to_string())
         }
         // Claude Code and Codex share the documented hookSpecificOutput. Only
         // Claude Code asks questions.
@@ -165,7 +178,9 @@ mod tests {
         // Any decision counts as one, except "ask" (Antigravity's PreToolUse): that hands the
         // choice back to the agent's own prompt.
         let decided = v.get("decision").map_or(false, |d| d.as_str() != Some("ask"));
-        text.contains("allow") || decided || v.get("permission").is_some() || v.get("continue").is_some()
+        // Hermes's transport: any choice but "deny" runs the command.
+        let chosen = v.get("choice").is_some_and(|c| c.as_str() != Some("deny"));
+        text.contains("allow") || decided || chosen || v.get("permission").is_some() || v.get("continue").is_some()
     }
 
     #[test]
@@ -231,8 +246,14 @@ mod tests {
         for event in ["PreToolUse", "UserPromptSubmit", "Stop"] {
             assert_eq!(stdout("cursor", event, None, None), None);
         }
-        // Hermes approvals are not supported: its decisions are never relayed.
-        assert_eq!(stdout("hermes", "PermissionRequest", Some("allow"), None), None);
+        // Hermes: the plugin's approval transport reads a bare choice; no decision is
+        // silence, so Hermes falls back to its own prompt.
+        assert_eq!(stdout("hermes", "PermissionRequest", Some("allow"), None).unwrap(), r#"{"choice":"once"}"#);
+        assert_eq!(stdout("hermes", "PermissionRequest", Some("always"), None).unwrap(), r#"{"choice":"always"}"#);
+        assert_eq!(stdout("hermes", "PermissionRequest", Some("deny"), None).unwrap(), r#"{"choice":"deny"}"#);
+        assert_eq!(stdout("hermes", "PermissionRequest", None, None), None);
+        assert_eq!(stdout("hermes", "PermissionRequest", Some("maybe"), None), None);
+        assert_eq!(stdout("hermes", "PreToolUse", None, None), None);
     }
 
     #[test]

@@ -16,6 +16,7 @@ mod agents;
 mod chat;
 mod claude;
 mod claude_code;
+mod hermes_chat;
 mod codex_plan;
 mod config_file;
 mod desktop;

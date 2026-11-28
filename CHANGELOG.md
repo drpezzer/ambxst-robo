@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.2.0 — Hermes in the notch
+
+- **Hermes in the chat**: pick **Hermes** in the chat's provider list (right
+  after Claude Code) to talk to your own [Hermes Agent](https://github.com/NousResearch/hermes-agent)
+  from the notch. It runs `hermes acp` with your Hermes setup and model
+  (or one you pick), streams its answer, shows its tool steps on the
+  conversation's mini, continues the same Hermes session turn after turn,
+  and Stop interrupts it. Hermes's edit approvals and questions come up as
+  the chat's cards.
+- **Hermes approvals from the notch**: the Hermes plugin now answers
+  Hermes's command approvals, so Allow / Always / Deny work from the notch
+  for Hermes in a terminal, the TUI, Desktop or the chat. Approvals for chats
+  on Telegram, Discord and other gateways stay on that platform, and if Robo
+  isn't running (or nobody answers), Hermes asks in its own prompt as before.
+- **One-click Hermes setup**: *Agents → Hermes Agent* now also turns the
+  plugin on and selects it for approvals (`hermes plugins enable` and
+  `hermes config set`), and removing it undoes exactly that.
+
 ## 1.1.3 — Always, YOLO and fixes
 
 - **Always on chat permission cards**: next to Deny / Allow (key A). It
