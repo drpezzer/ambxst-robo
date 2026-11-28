@@ -22,6 +22,10 @@ pub struct Settings {
     /// Port only: the desktop mascot stays on the overlay layer while he sits,
     /// so fullscreen windows don't cover him. Off by default (upstream: top layer).
     pub keep_mascot_above_fullscreen: bool,
+    /// Port only (his ask): "Quick Look bar view" — the mascot and the mini
+    /// mascots take the Ambxst logo's place in the bar. On by default; off
+    /// shows the stock logo.
+    pub quick_look_bar: bool,
     /// Port only: the mascot's state colours (working, thinking…) and their glow
     /// follow the shell's matugen palette. Off by default (upstream's colours).
     pub process_colors_matugen: bool,
@@ -192,6 +196,7 @@ impl Default for Settings {
             auto_close_interval: 15.0,
             open_on_hover: false,
             keep_mascot_above_fullscreen: false,
+            quick_look_bar: true,
             process_colors_matugen: false,
             mascot: "coucou".into(),
             robot: RobotPrefs::default(),
@@ -495,6 +500,7 @@ mod tests {
   "autoCloseInterval": 30.0,
   "openOnHover": true,
   "keepMascotAboveFullscreen": true,
+  "quickLookBar": false,
   "processColorsMatugen": false,
   "mascot": "coucou",
   "robot": { "shape": "rectangle", "antenna": true, "speed": 1.0, "customColors": false, "shell": "#2b49a3", "trim": "#93a6c8", "screen": "#e8f2ff" },
@@ -1020,6 +1026,7 @@ mod tests {
                 "autoCloseInterval",
                 "openOnHover",
                 "keepMascotAboveFullscreen",
+                "quickLookBar",
                 "processColorsMatugen",
                 "mascot",
                 "robot",

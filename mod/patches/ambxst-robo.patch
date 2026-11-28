@@ -14,7 +14,7 @@ index 554a38fc..68b71858 100644
  
                          LauncherButton {
                              id: launcherButton
-+                            visible: RoboShell.quitted // ambxst-robo: Robo takes the logo's place (back after Quit)
++                            visible: RoboShell.showLogo // ambxst-robo: Robo takes the logo's place (back after Quit or with Quick Look bar view off)
                              startRadius: root.outerRadius
                              endRadius: root.innerRadius
                              enableShadow: root.shadowsEnabled
@@ -22,7 +22,7 @@ index 554a38fc..68b71858 100644
  
 +                        // ambxst-robo: the mascot and the mini mascots, where the logo was.
 +                        RoboBar {
-+                            visible: !RoboShell.quitted && !RoboShell.barTestHidden
++                            visible: !RoboShell.showLogo && !RoboShell.barTestHidden
 +                            barShown: root.fsProgress
 +                            startRadius: root.outerRadius
 +                            endRadius: root.innerRadius
@@ -38,7 +38,7 @@ index 554a38fc..68b71858 100644
  
                          LauncherButton {
                              id: launcherButtonVert
-+                            visible: RoboShell.quitted // ambxst-robo: Robo takes the logo's place (back after Quit)
++                            visible: RoboShell.showLogo // ambxst-robo: Robo takes the logo's place (back after Quit or with Quick Look bar view off)
                              Layout.preferredHeight: 36
                              startRadius: root.outerRadius
                              endRadius: root.innerRadius
@@ -48,7 +48,7 @@ index 554a38fc..68b71858 100644
  
 +                        // ambxst-robo: the mascot on top, the mini mascots below him.
 +                        RoboBar {
-+                            visible: !RoboShell.quitted && !RoboShell.barTestHidden
++                            visible: !RoboShell.showLogo && !RoboShell.barTestHidden
 +                            barShown: root.fsProgress
 +                            vertical: true
 +                            startRadius: root.outerRadius

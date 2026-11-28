@@ -9824,6 +9824,28 @@ var RoboLib = (() => {
         "pt-BR": "Usa a sua configuração do Hermes",
         ru: "Использует ваши настройки Hermes",
         id: "Memakai pengaturan Hermes Anda"
+      },
+      "Quick Look bar view": {
+        "zh-Hans": "栏中快速预览",
+        hi: "बार में क्विक लुक",
+        es: "Vista rápida en la barra",
+        ar: "العرض السريع في الشريط",
+        fr: "Aperçu rapide dans la barre",
+        bn: "বারে কুইক লুক",
+        "pt-BR": "Visualização rápida na barra",
+        ru: "Быстрый просмотр в панели",
+        id: "Tampilan cepat di bilah"
+      },
+      "Your mascot and the mini mascots take the Ambxst logo's place in the bar. Off: the bar shows the Ambxst logo.": {
+        "zh-Hans": "你的吉祥物和迷你吉祥物取代栏中的 Ambxst 标志。关闭：栏中显示 Ambxst 标志。",
+        hi: "आपका मैस्कॉट और मिनी मैस्कॉट बार में Ambxst लोगो की जगह लेते हैं। बंद: बार में Ambxst लोगो दिखता है।",
+        es: "Tu mascota y las minimascotas ocupan el lugar del logo de Ambxst en la barra. Desactivado: la barra muestra el logo de Ambxst.",
+        ar: "تحل تميمتك والتمائم المصغّرة محل شعار Ambxst في الشريط. عند الإيقاف: يعرض الشريط شعار Ambxst.",
+        fr: "Ta mascotte et les mini-mascottes prennent la place du logo Ambxst dans la barre. Désactivé : la barre affiche le logo Ambxst.",
+        bn: "আপনার মাসকট ও মিনি মাসকটরা বারে Ambxst লোগোর জায়গা নেয়। বন্ধ: বারে Ambxst লোগো দেখায়।",
+        "pt-BR": "Seu mascote e os minimascotes ficam no lugar do logo do Ambxst na barra. Desligado: a barra mostra o logo do Ambxst.",
+        ru: "Ваш маскот и мини-маскоты занимают место логотипа Ambxst на панели. Выкл.: на панели логотип Ambxst.",
+        id: "Maskot Anda dan maskot mini menggantikan logo Ambxst di bilah. Mati: bilah menampilkan logo Ambxst."
       }
     }
   };
@@ -26615,6 +26637,12 @@ ${t("Middle-click to copy the path")}` : "");
     },
     get keepMascotAboveHint() {
       return t("Your mascot stays visible on the desktop over fullscreen windows (games, videos).");
+    },
+    get quickLookBar() {
+      return t("Quick Look bar view");
+    },
+    get quickLookBarHint() {
+      return t("Your mascot and the mini mascots take the Ambxst logo's place in the bar. Off: the bar shows the Ambxst logo.");
     },
     /** Port only: state colours from the shell's matugen palette. */
     get matugenColors() {

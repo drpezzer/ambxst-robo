@@ -561,6 +561,8 @@ export const GENERAL_TEXT = {
   /** Port only: the desktop mascot stays on the overlay layer when he sits. */
   get keepMascotAbove() { return t("Keep your mascot above fullscreen apps"); },
   get keepMascotAboveHint() { return t("Your mascot stays visible on the desktop over fullscreen windows (games, videos)."); },
+  get quickLookBar() { return t("Quick Look bar view"); },
+  get quickLookBarHint() { return t("Your mascot and the mini mascots take the Ambxst logo's place in the bar. Off: the bar shows the Ambxst logo."); },
   /** Port only: state colours from the shell's matugen palette. */
   get matugenColors() { return t("Theme-matched process colours"); },
   get matugenColorsHint() { return t("Your mascot's working, thinking, approval… colours and their glow follow your wallpaper palette instead of the default ones."); },

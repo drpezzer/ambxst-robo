@@ -254,6 +254,16 @@ Singleton {
      * bar shows the Ambxst logo again. SUPER+A / `ambxst run ambxst-robo` starts it.
      */
     property bool quitted: false
+    /**
+     * Settings → General "Quick Look bar view" (on by default): Robo and the
+     * mini mascots sit where the Ambxst logo was. Off: the stock logo is back.
+     */
+    readonly property bool quickLookBar: {
+        void Robo.rev;
+        return !(st && st.settings && st.settings.quickLookBar === false);
+    }
+    /** The bar shows the stock Ambxst logo instead of Robo (patch: BarContent). */
+    readonly property bool showLogo: quitted || !quickLookBar
     /** Temporary (bar slide investigation): takes Robo's bar slot out, nothing else. */
     property bool barTestHidden: false
     function quit() {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1 — Quick Look bar view switch
+
+- **Quick Look bar view** (Settings → General, on by default): Robo and the
+  mini mascots sit where the Ambxst logo was in the bar, as before. Turn it
+  off and the bar shows the stock Ambxst logo again; Robo stays in the notch.
+
 ## 1.2.0 — Hermes in the notch
 
 - **Hermes in the chat**: pick **Hermes** in the chat's provider list (right

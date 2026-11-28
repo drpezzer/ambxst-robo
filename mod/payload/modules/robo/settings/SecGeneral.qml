@@ -60,6 +60,12 @@ SSection {
         SSwitch { on: !!sec.s.keepMascotAboveFullscreen; onToggled: next => { sec.page.settings.keepMascotAboveFullscreen = next; sec.page.save(); } }
     }
     SHint { width: sec.innerWidth; text: sec.xG.keepMascotAboveHint }
+    FlexRow {
+        width: sec.innerWidth
+        SLabel { text: sec.xG.quickLookBar }
+        SSwitch { on: sec.s.quickLookBar !== false; onToggled: next => { sec.page.settings.quickLookBar = next; sec.page.save(); } }
+    }
+    SHint { width: sec.innerWidth; text: sec.xG.quickLookBarHint }
     // (Theme colours: the Style tab, SecStyle.qml.)
     FlexRow {
         width: sec.innerWidth
